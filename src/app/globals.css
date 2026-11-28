@@ -1,0 +1,115 @@
+@import "tailwindcss";
+
+/* =============================================================================
+   Designrendszer – tokenek (a színeket a src/config/brand.ts theme-jével együtt cseréld)
+   Travertin · bazalt · bronz. Építészeti, anyagközpontú, időtálló.
+   Kontraszt (paper alapon): ink 16.9:1 · graphite 13:1 · muted 6.2:1 · bronze 6.5:1 · bronze-dark 9.1:1 (WCAG AA).
+   A márkaszínek a src/config/brand.ts `theme` objektumával egyeznek.
+   ========================================================================== */
+@theme {
+  /* felületek – travertin skála */
+  --color-paper: #f3f1ec;
+  --color-paper-2: #ebe7e0;
+  --color-sand: #e1dbd1;
+  --color-stone: #c8c0b3;
+  --color-line: #dcd6cc;
+  /* szöveg – bazalt skála */
+  --color-ink: #151515;
+  --color-graphite: #2c2b29;
+  --color-muted: #5d5850;
+  /* márka-akcentus – bronz (régi nevek: oak*, megtartva a kompatibilitásért) */
+  --color-bronze: #2f5d62;
+  --color-bronze-dark: #234649;
+  --color-bronze-light: #dde9e8;
+  --color-oak: #a8865e;
+  --color-oak-dark: #6f5333;
+  --color-oak-light: #ece2d4;
+  --color-walnut: #3e2e22;
+  /* üzletági akcentusok */
+  --color-div-pro: #2a2724;
+  /* állapotszínek */
+  --color-moss: #3d5841;
+  --color-moss-light: #e1e9de;
+  --color-amber: #8a5a0e;
+  --color-amber-light: #f5e8cf;
+  --color-rust: #983624;
+  --color-rust-light: #f5dfd8;
+  --color-slate: #34516b;
+  --color-slate-light: #dde6ee;
+
+  --font-display: "Cormorant Garamond Variable", "Cormorant Garamond", "Georgia", serif;
+  --font-sans: "Manrope Variable", "Manrope", system-ui, -apple-system, "Segoe UI", sans-serif;
+
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 14px;
+  --radius-xl: 20px;
+
+  --shadow-soft: 0 1px 2px rgb(21 21 21 / 0.04), 0 10px 28px -14px rgb(21 21 21 / 0.18);
+  --shadow-lift: 0 2px 4px rgb(21 21 21 / 0.05), 0 22px 48px -20px rgb(21 21 21 / 0.35);
+
+  --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-rendering: optimizeLegibility;
+    scroll-behavior: smooth;
+  }
+  body {
+    background: var(--color-paper);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-feature-settings: "ss01";
+    font-size: 15.5px;
+    -webkit-font-smoothing: antialiased;
+  }
+  /* Címsorok: Cormorant (antikva) a nagy címekhez, Manrope a kisebb címekhez */
+  /* egységes display-súly (arculati kézikönyv: 400; kiemelés dőlttel, nem vastagítással) */
+  h1, h2, .font-display {
+    font-family: var(--font-display);
+    font-weight: 400;
+    letter-spacing: -0.01em;
+    line-height: 1.08;
+  }
+  h3, h4 {
+    font-family: var(--font-sans);
+    font-weight: 600;
+    letter-spacing: -0.005em;
+  }
+  ::selection { background: var(--color-oak-light); }
+  :focus-visible {
+    outline: 2px solid var(--color-oak-dark);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: 0.001ms !important; transition-duration: 0.001ms !important; scroll-behavior: auto !important; }
+  }
+}
+
+@layer components {
+  .container-page { width: 100%; max-width: 1280px; margin-inline: auto; padding-inline: 1rem; }
+  @media (min-width: 768px) { .container-page { padding-inline: 2rem; } }
+  .eyebrow { font-size: 0.7rem; letter-spacing: 0.28em; text-transform: uppercase; color: var(--color-bronze-dark); font-weight: 600; }
+  .tracked { letter-spacing: 0.28em; text-transform: uppercase; font-size: 0.7rem; font-weight: 600; }
+  .hairline { border-color: var(--color-line); }
+  .prose-vf { line-height: 1.7; color: var(--color-graphite); }
+  .prose-vf h2 { font-size: 1.9rem; margin: 2rem 0 0.75rem; color: var(--color-ink); }
+  .prose-vf h3 { font-size: 1.1rem; margin: 1.5rem 0 0.5rem; color: var(--color-ink); }
+  .prose-vf p { margin: 0.9rem 0; }
+  .prose-vf ul, .prose-vf ol { margin: 0.9rem 0; padding-left: 1.3rem; }
+  .prose-vf ul { list-style: disc; }
+  .prose-vf ol { list-style: decimal; }
+  .prose-vf li { margin: 0.3rem 0; }
+  .prose-vf strong { color: var(--color-ink); }
+  .prose-vf blockquote { border-left: 3px solid var(--color-oak); padding: 0.25rem 1rem; color: var(--color-muted); background: var(--color-paper-2); border-radius: 0 8px 8px 0; }
+  .prose-vf a { color: var(--color-oak-dark); text-decoration: underline; text-underline-offset: 3px; }
+  .link { color: var(--color-oak-dark); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+  .link:hover { color: var(--color-ink); }
+  .tabular { font-variant-numeric: tabular-nums; }
+}
+
+@keyframes vf-fade-up { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.animate-fade-up { animation: vf-fade-up 0.6s var(--ease-out-soft) both; }

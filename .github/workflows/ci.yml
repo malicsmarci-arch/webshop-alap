@@ -1,0 +1,73 @@
+# Webshop – folyamatos integráció (KIKAPCSOLT AUTOMATIKUS FUTTATÁS)
+# ---------------------------------------------------------------------------
+# A GitHub Actions a repóban számlázási korlátozás miatt nem fut, és a projekt
+# döntése szerint fizetős Actions-perc nem használható. Ezért az automatikus
+# indítók (pull_request, push) KI VANNAK KAPCSOLVA; a konfiguráció későbbi
+# használatra megmarad. Kézi indítás csak tudatos döntéssel (workflow_dispatch).
+#
+# A kötelező ellenőrzés helyben fut: `pnpm verify` (lásd docs/CI.md).
+# Újraengedélyezés: a lenti `on:` blokkba vissza kell tenni:
+#   pull_request:
+#   push:
+#     branches: [main]
+#
+# Csak ellenőriz (lint, típus, unit, integráció, build, E2E); NEM telepít, NEM élesít.
+name: CI
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: Lint, típus, unit + integráció, build, E2E
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: webshop
+          POSTGRES_PASSWORD: webshop_dev
+          POSTGRES_DB: webshop_dev
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U webshop" --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Környezet (csak CI – véletlen, eldobható titkok; nincs valódi kulcs)
+        run: |
+          cp .env.example .env
+          sed -i "s/change-me-dev-only-secret-min-32-chars-long/$(openssl rand -hex 32)/; s/change-me-dev-webhook-secret/$(openssl rand -hex 32)/" .env
+          PGPASSWORD=webshop_dev psql -h localhost -U webshop -d webshop_dev -c "CREATE DATABASE webshop_test OWNER webshop;"
+      - run: pnpm db:generate
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - name: Unit + integráció (tesztadatbázis migrálása és seedelése automatikus)
+        run: pnpm test
+      - name: Éles build (DEMO_MODE – mock szolgáltatókkal)
+        run: pnpm build
+        env:
+          DEMO_MODE: "true"
+      - name: Playwright böngésző
+        run: pnpm exec playwright install --with-deps chromium
+      - name: E2E (asztali + mobil, akadálymentesség)
+        run: pnpm test:e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report
+          path: playwright-report
+          retention-days: 7

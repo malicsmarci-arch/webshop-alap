@@ -1,0 +1,927 @@
+// =============================================================================
+// Platform-adatmodell (márka: src/config/brand.ts)
+// -----------------------------------------------------------------------------
+// Doménhatárok (moduláris monolit):
+//   1. Identitás & jogosultság   – User, Session, BusinessAccount, PartnerMember
+//   2. Termékkatalógus           – Category, Product, ProductVariant, ProductImage, ProductDocument
+//   3. Készlet                   – StockLocation, InventoryItem, StockMovement
+//   4. Kereskedelem              – Cart, Order, Payment, Shipment, Coupon, PriceList,
+//                                  ShippingMethod/Zone/Rate, ReturnRequest, InvoiceReference, OutboxJob
+//   5. Feltöltések               – Upload
+//   6. Marketing & tartalom      – ContentPage, SeoOverride, AnalyticsEvent
+//   7. Rendszer                  – Setting, AuditLog, OutboundEmail, IntegrationConfig
+//
+// Pénzösszegek: egész forint (HUF), NETTÓ értéken, külön ÁFA-kulccsal.
+// Tömeg: gramm (Int).
+// Többnyelvűség: a fordítható mezők mellett `i18n Json?` ({ "en": { "name": ... } }).
+// =============================================================================
+
+generator client {
+  provider      = "prisma-client-js"
+  // native = fejlesztői gép; debian-openssl-3.0.x = a Docker image (node:22-bookworm-slim, Railway)
+  binaryTargets = ["native", "debian-openssl-3.0.x"]
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// -----------------------------------------------------------------------------
+// 1. IDENTITÁS & JOGOSULTSÁG
+// -----------------------------------------------------------------------------
+
+enum UserKind {
+  CUSTOMER // lakossági vásárló
+  PARTNER // B2B partner ügyintézője
+  STAFF // belső munkatárs
+}
+
+enum StaffRole {
+  OWNER
+  ADMIN
+  SALES
+  WAREHOUSE // raktár, csomagolás
+  CONTENT
+}
+
+model User {
+  id             String     @id @default(cuid())
+  email          String     @unique
+  passwordHash   String
+  name           String
+  phone          String?
+  kind           UserKind   @default(CUSTOMER)
+  staffRole      StaffRole?
+  isActive       Boolean    @default(true)
+  isDemo         Boolean    @default(false)
+  marketingOptIn Boolean    @default(false)
+  locale         String     @default("hu")
+  lastLoginAt    DateTime?
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+
+  /// Kétlépcsős belépés (TOTP). A titkok AES-256-GCM-mel titkosítva (MFA_ENCRYPTION_KEY).
+  mfaSecretEnc        String?
+  mfaPendingSecretEnc String? // beállítás alatt, még nem megerősített titok
+  mfaEnabledAt        DateTime?
+  mfaLastStep         Int? // az utoljára elfogadott TOTP-lépés (visszajátszás ellen)
+  mfaRecoveryCodes    MfaRecoveryCode[]
+
+  sessions             Session[]
+  addresses            Address[]
+  partnerMembers       PartnerMember[]
+  orders               Order[]
+  carts                Cart[]
+  favorites            Favorite[]
+  uploads              Upload[]
+  auditLogs            AuditLog[]
+  returnRequests       ReturnRequest[]
+}
+
+model Session {
+  id            String    @id @default(cuid())
+  tokenHash     String    @unique // SHA-256 a cookie-ban tárolt véletlen tokenről
+  userId        String
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt     DateTime
+  userAgent     String?
+  createdAt     DateTime  @default(now())
+  /// A második faktor ebben a munkamenetben igazolva (munkatársnál kötelező az admin-hozzáféréshez)
+  mfaVerifiedAt DateTime?
+
+  @@index([userId])
+}
+
+/// Egyszer használható helyreállító kód (csak a hash-e tárolódik).
+model MfaRecoveryCode {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  codeHash  String
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@unique([userId, codeHash])
+}
+
+enum PartnerStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  SUSPENDED
+}
+
+enum PartnerType {
+  BUSINESS     // cég, vállalkozás (saját felhasználásra)
+  PROFESSIONAL // szakmai felhasználó, egyéni vállalkozó
+  INSTITUTION  // intézmény, iskola, egyesület
+  RESELLER     // viszonteladó
+  OTHER
+}
+
+model BusinessAccount {
+  id                 String        @id @default(cuid())
+  companyName        String
+  taxNumber          String // magyar adószám (formátum validált)
+  euVatNumber        String?
+  registrationNumber String? // cégjegyzékszám
+  type               PartnerType
+  status             PartnerStatus @default(PENDING)
+  billingAddress     Json
+  website            String?
+  notes              String? // belső megjegyzés (csak staff)
+  priceListId        String?
+  priceList          PriceList?    @relation(fields: [priceListId], references: [id])
+  paymentTermsDays   Int           @default(0) // 0 = előre fizetés
+  approvedAt         DateTime?
+  approvedById       String?
+  isDemo             Boolean       @default(false)
+  createdAt          DateTime      @default(now())
+  updatedAt          DateTime      @updatedAt
+
+  members              PartnerMember[]
+  orders               Order[]
+  documents            PartnerDocument[]
+  carts                Cart[]
+}
+
+enum PartnerMemberRole {
+  ADMIN // cégadat, ügyintézők kezelése
+  BUYER // rendelhet, ajánlatot kérhet
+  VIEWER // csak megtekintés
+}
+
+model PartnerMember {
+  id                String            @id @default(cuid())
+  userId            String
+  user              User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  businessAccountId String
+  businessAccount   BusinessAccount   @relation(fields: [businessAccountId], references: [id], onDelete: Cascade)
+  role              PartnerMemberRole @default(BUYER)
+  createdAt         DateTime          @default(now())
+
+  @@unique([userId, businessAccountId])
+}
+
+model PartnerDocument {
+  id                String          @id @default(cuid())
+  businessAccountId String
+  businessAccount   BusinessAccount @relation(fields: [businessAccountId], references: [id], onDelete: Cascade)
+  title             String
+  kind              String // pl. "szerződés", "árlista", "ajánlat"
+  uploadId          String?
+  upload            Upload?         @relation(fields: [uploadId], references: [id])
+  createdAt         DateTime        @default(now())
+}
+
+model Address {
+  id         String   @id @default(cuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  label      String?
+  name       String
+  company    String?
+  postalCode String
+  city       String
+  street     String
+  country    String   @default("HU")
+  phone      String?
+  isDefault  Boolean  @default(false)
+  createdAt  DateTime @default(now())
+}
+
+// -----------------------------------------------------------------------------
+// 2. TERMÉKKATALÓGUS
+// -----------------------------------------------------------------------------
+
+model Category {
+  id             String     @id @default(cuid())
+  slug           String     @unique
+  name           String
+  description    String?
+  seoTitle       String?
+  seoDescription String?
+  seoBody        String? // hasznos, kategóriaspecifikus szöveg (markdown)
+  parentId       String?
+  parent         Category?  @relation("CategoryTree", fields: [parentId], references: [id])
+  children       Category[] @relation("CategoryTree")
+  sortOrder      Int        @default(0)
+  isActive       Boolean    @default(true)
+  i18n           Json?
+  products       Product[]
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+}
+
+enum ProductStatus {
+  DRAFT
+  ACTIVE
+  ARCHIVED
+}
+
+enum SellUnit {
+  PIECE // darab
+  PACK // csomag
+  SET // szett
+}
+
+model Product {
+  id               String        @id @default(cuid())
+  slug             String        @unique
+  sku              String        @unique
+  name             String
+  status           ProductStatus @default(DRAFT)
+  shortDescription String?
+  description      String? // markdown
+  categoryId       String
+  category         Category      @relation(fields: [categoryId], references: [id])
+  brand            String? // gyártó / márka
+
+  // szállítási adatok
+  weightGrams Int? // darabonként (szállítási díjhoz)
+  fragile     Boolean @default(false)
+
+  sellUnit       SellUnit @default(PIECE)
+  unitsPerPack   Int      @default(1)
+  vatRate        Int      @default(27)
+  isDemo         Boolean  @default(false) // DEMÓ termékadat jelölése
+  // Összehasonlítás / szűrés kulcs-érték jellemzők
+  attributes     Json?
+  seoTitle       String?
+  seoDescription String?
+  i18n           Json?
+  sortOrder      Int      @default(0)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  variants       ProductVariant[]
+  images         ProductImage[]
+  documents      ProductDocument[]
+  favorites      Favorite[]
+  accessoryLinks ProductAccessory[] @relation("ProductAccessoryParent")
+  accessoryOf    ProductAccessory[] @relation("ProductAccessoryChild")
+
+  @@index([status])
+  @@index([categoryId])
+}
+
+model ProductAccessory {
+  id          String  @id @default(cuid())
+  productId   String
+  product     Product @relation("ProductAccessoryParent", fields: [productId], references: [id], onDelete: Cascade)
+  accessoryId String
+  accessory   Product @relation("ProductAccessoryChild", fields: [accessoryId], references: [id], onDelete: Cascade)
+  role        String // "related" | "tool" | "refill" | "other"
+
+  @@unique([productId, accessoryId, role])
+}
+
+model ProductVariant {
+  id            String   @id @default(cuid())
+  productId     String
+  product       Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  sku           String   @unique
+  name          String // pl. "Kék – M" vagy "500 ml"
+  colorHex      String? // színminta a választóhoz (pl. "#B0172B")
+  attributes    Json? // változat-tulajdonságok, pl. {"Méret":"M"}
+  priceNet      Int // HUF, nettó, eladási egységre
+  compareAtNet  Int? // áthúzott ár (csak valós akció esetén)
+  isAvailable   Boolean  @default(true) // változat (szín/kiszerelés) elérhetősége
+  leadTimeDays  Int? // ha nincs készleten
+  gtin          String?
+  isDemo        Boolean  @default(false)
+  sortOrder     Int      @default(0)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  inventory        InventoryItem[]
+  movements        StockMovement[]
+  cartItems        CartItem[]
+  orderItems       OrderItem[]
+  priceListEntries PriceListEntry[]
+  volumeTiers      VolumeTier[]
+
+  @@index([productId])
+}
+
+model ProductImage {
+  id             String  @id @default(cuid())
+  productId      String
+  product        Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  // feltöltött kép útvonala (/api/uploads/...) vagy külső/statikus kép; "placeholder:<szín>" = generált helyőrző
+  src            String
+  alt            String
+  isIllustration Boolean @default(true)
+  sortOrder      Int     @default(0)
+}
+
+enum DocumentKind {
+  SAFETY_SHEET // biztonsági adatlap (vegyi anyagoknál, kozmetikumoknál kötelező lehet)
+  USER_GUIDE // használati útmutató
+  CERTIFICATE // tanúsítvány, megfelelőségi nyilatkozat
+  OTHER
+}
+
+model ProductDocument {
+  id        String         @id @default(cuid())
+  productId String
+  product   Product        @relation(fields: [productId], references: [id], onDelete: Cascade)
+  kind      DocumentKind
+  title     String
+  url       String? // belső tárolt fájl vagy beszállítói link
+  uploadId  String?
+  upload    Upload?        @relation(fields: [uploadId], references: [id])
+  issuer    String?
+  issuedAt  DateTime?
+  isPublic  Boolean        @default(true)
+  createdAt DateTime       @default(now())
+}
+
+model Favorite {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  productId String
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([userId, productId])
+}
+
+// -----------------------------------------------------------------------------
+// 3. KÉSZLET
+// -----------------------------------------------------------------------------
+
+model StockLocation {
+  id        String          @id @default(cuid())
+  code      String          @unique
+  name      String // pl. "Fő raktár"
+  isDefault Boolean         @default(false)
+  inventory InventoryItem[]
+  movements StockMovement[]
+}
+
+model InventoryItem {
+  id           String         @id @default(cuid())
+  variantId    String
+  variant      ProductVariant @relation(fields: [variantId], references: [id], onDelete: Cascade)
+  locationId   String
+  location     StockLocation  @relation(fields: [locationId], references: [id])
+  onHand       Int            @default(0)
+  reserved     Int            @default(0)
+  reorderPoint Int?
+  updatedAt    DateTime       @updatedAt
+
+  @@unique([variantId, locationId])
+}
+
+enum StockMovementType {
+  RECEIPT // beérkezés (beszerzés)
+  SALE // értékesítés (kiadás)
+  RESERVATION // foglalás rendeléshez
+  RELEASE // foglalás feloldása
+  ADJUSTMENT // leltár korrekció
+  RETURN // visszáru
+  SCRAP // selejt
+}
+
+model StockMovement {
+  id          String            @id @default(cuid())
+  variantId   String
+  variant     ProductVariant    @relation(fields: [variantId], references: [id], onDelete: Cascade)
+  locationId  String
+  location    StockLocation     @relation(fields: [locationId], references: [id])
+  type        StockMovementType
+  quantity    Int // előjeles: + be, - ki (foglalásnál a reserved változik)
+  unitCostNet Int?
+  reference   String? // pl. "ORDER:WEB-2026-00012"
+  note        String?
+  createdById String?
+  createdAt   DateTime          @default(now())
+
+  @@index([variantId, createdAt])
+}
+
+// -----------------------------------------------------------------------------
+// 4. KERESKEDELEM
+// -----------------------------------------------------------------------------
+
+model PriceList {
+  id                 String            @id @default(cuid())
+  name               String
+  description        String?
+  // Általános kedvezmény % (pl. 12.5) – tételes bejegyzés felülírja
+  defaultDiscountPct Float             @default(0)
+  // kategóriánkénti kedvezmény: { "<categoryId>": 10 }
+  categoryDiscounts  Json?
+  isDemo             Boolean           @default(false)
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime          @updatedAt
+  entries            PriceListEntry[]
+  accounts           BusinessAccount[]
+}
+
+model PriceListEntry {
+  id          String         @id @default(cuid())
+  priceListId String
+  priceList   PriceList      @relation(fields: [priceListId], references: [id], onDelete: Cascade)
+  variantId   String
+  variant     ProductVariant @relation(fields: [variantId], references: [id], onDelete: Cascade)
+  priceNet    Int
+
+  @@unique([priceListId, variantId])
+}
+
+/// Mennyiségi kedvezmény (lépcső). audience: ALL | B2B
+model VolumeTier {
+  id          String         @id @default(cuid())
+  variantId   String
+  variant     ProductVariant @relation(fields: [variantId], references: [id], onDelete: Cascade)
+  minQty      Int
+  discountPct Float
+  audience    String         @default("ALL")
+
+  @@unique([variantId, minQty, audience])
+}
+
+enum CouponType {
+  PERCENT
+  FIXED
+  FREE_SHIPPING
+}
+
+model Coupon {
+  id           String             @id @default(cuid())
+  code         String             @unique
+  type         CouponType
+  value        Int // PERCENT: százalék; FIXED: HUF nettó
+  minOrderNet  Int?
+  maxUses      Int?
+  usedCount    Int                @default(0)
+  perUserLimit Int?
+  validFrom    DateTime?
+  validUntil   DateTime?
+  categoryIds  String[]           @default([])
+  b2cOnly      Boolean            @default(false)
+  isActive     Boolean            @default(true)
+  campaign     String?
+  createdAt    DateTime           @default(now())
+  redemptions  CouponRedemption[]
+}
+
+model CouponRedemption {
+  id        String   @id @default(cuid())
+  couponId  String
+  coupon    Coupon   @relation(fields: [couponId], references: [id], onDelete: Cascade)
+  orderId   String   @unique
+  order     Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  userId    String?
+  amountNet Int
+  createdAt DateTime @default(now())
+}
+
+model Cart {
+  id                String           @id @default(cuid())
+  token             String           @unique // anonim kosár cookie
+  userId            String?
+  user              User?            @relation(fields: [userId], references: [id], onDelete: SetNull)
+  businessAccountId String?
+  businessAccount   BusinessAccount? @relation(fields: [businessAccountId], references: [id], onDelete: SetNull)
+  couponCode        String?
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
+  items             CartItem[]
+}
+
+model CartItem {
+  id              String               @id @default(cuid())
+  cartId          String
+  cart            Cart                 @relation(fields: [cartId], references: [id], onDelete: Cascade)
+  variantId       String
+  variant         ProductVariant       @relation(fields: [variantId], references: [id], onDelete: Cascade)
+  quantity        Int
+  createdAt       DateTime             @default(now())
+
+  @@index([cartId])
+}
+
+enum OrderStatus {
+  PENDING_PAYMENT
+  AWAITING_SHIPPING_QUOTE // egyedi fuvardíj megadására vár
+  AWAITING_TRANSFER // átutalásra / partneri fizetési határidőre vár
+  PAID
+  PROCESSING // műhely előkészítés / szabás
+  READY_TO_SHIP
+  SHIPPED
+  DELIVERED
+  COMPLETED
+  CANCELLED
+  REFUNDED
+}
+
+enum CustomerType {
+  B2C
+  B2B
+}
+
+model Order {
+  id                 String           @id @default(cuid())
+  number             String           @unique
+  status             OrderStatus      @default(PENDING_PAYMENT)
+  customerType       CustomerType     @default(B2C)
+  userId             String?
+  user               User?            @relation(fields: [userId], references: [id], onDelete: SetNull)
+  businessAccountId  String?
+  businessAccount    BusinessAccount? @relation(fields: [businessAccountId], references: [id], onDelete: SetNull)
+  email              String
+  phone              String?
+  customerName       String
+  billingAddress     Json
+  shippingAddress    Json?
+  taxNumber          String?
+  shippingMethodCode String
+  shippingNet        Int? // null = egyedi ajánlatra vár
+  shippingQuoteNote  String?
+  itemsNet           Int
+  discountNet        Int              @default(0)
+  vatAmount          Int
+  totalGross         Int? // null amíg a szállítási díj nem ismert
+  couponCode         String?
+  paymentMethod      String // "mock_card" | "bank_transfer" | "cash_on_pickup"
+  customerNote       String?
+  internalNote       String?
+  isDemo             Boolean          @default(false)
+  isTest             Boolean          @default(true) // fejlesztői környezetben minden rendelés teszt
+  placedAt           DateTime         @default(now())
+  updatedAt          DateTime         @updatedAt
+
+  items      OrderItem[]
+  payments   Payment[]
+  shipments  Shipment[]
+  redemption CouponRedemption?
+  returns    ReturnRequest[]
+  invoices   InvoiceReference[]
+  events     OrderEvent[]
+
+  @@index([status, placedAt])
+  @@index([userId])
+  @@index([businessAccountId])
+}
+
+model OrderItem {
+  id              String         @id @default(cuid())
+  orderId         String
+  order           Order          @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  variantId       String
+  variant         ProductVariant @relation(fields: [variantId], references: [id])
+  sku             String
+  name            String
+  quantity        Int
+  unitPriceNet    Int // érvényesített egységár (kedvezmények után)
+  listPriceNet    Int // listaár
+  vatRate         Int
+  lineNet         Int
+  unitCostNet     Int? // bekerülési ár pillanatkép (fedezet számításhoz)
+}
+
+model OrderEvent {
+  id        String   @id @default(cuid())
+  orderId   String
+  order     Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  type      String // status_change | note | email | payment | shipment
+  message   String
+  data      Json?
+  actorId   String?
+  createdAt DateTime @default(now())
+}
+
+enum PaymentStatus {
+  PENDING
+  AUTHORIZED
+  SUCCEEDED
+  FAILED
+  CANCELLED
+  REFUNDED
+}
+
+model Payment {
+  id          String        @id @default(cuid())
+  orderId     String
+  order       Order         @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  provider    String // "mock" | később "barion" | "simplepay"
+  providerRef String?       @unique
+  amountGross Int
+  currency    String        @default("HUF")
+  status      PaymentStatus @default(PENDING)
+  isTest      Boolean       @default(true)
+  rawResponse Json?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+}
+
+enum ShippingKind {
+  PICKUP        // személyes átvétel (üzlet / raktár)
+  OWN_DELIVERY  // saját kiszállítás (régió, irányítószám-zónával)
+  PARCEL        // házhozszállítás futárszolgálattal
+  PARCEL_LOCKER // csomagpont / csomagautomata
+  CUSTOM_QUOTE  // egyedi fuvardíj ajánlat
+}
+
+model ShippingMethod {
+  id                String         @id @default(cuid())
+  code              String         @unique
+  name              String
+  kind              ShippingKind
+  description       String?
+  carrier           String? // pl. GLS, MPL, Foxpost, Packeta
+  maxLengthMm       Int?
+  maxWeightGrams    Int?
+  maxPackageGirthMm Int?
+  allowsFragile     Boolean        @default(true)
+  isActive          Boolean        @default(true)
+  sortOrder         Int            @default(0)
+  leadTimeText      String?
+  zones             ShippingRate[]
+  shipments         Shipment[]
+}
+
+model ShippingZone {
+  id             String         @id @default(cuid())
+  code           String         @unique
+  name           String
+  // irányítószám-előtagok (pl. ["89", "83"]) vagy teljes irányítószámok
+  postalPrefixes String[]
+  rates          ShippingRate[]
+}
+
+/// Tarifa: ha egy módhoz és zónához nincs tarifa -> egyedi szállítási ajánlatkérés.
+model ShippingRate {
+  id             String         @id @default(cuid())
+  methodId       String
+  method         ShippingMethod @relation(fields: [methodId], references: [id], onDelete: Cascade)
+  zoneId         String?
+  zone           ShippingZone?  @relation(fields: [zoneId], references: [id], onDelete: Cascade)
+  minWeightGrams Int            @default(0)
+  maxWeightGrams Int?
+  priceNet       Int
+  freeAboveNet   Int?
+  isDemo         Boolean        @default(false) // DEMÓ tarifa – nem valós ár
+  note           String?
+}
+
+enum ShipmentStatus {
+  PENDING
+  PACKED
+  HANDED_OVER
+  IN_TRANSIT
+  DELIVERED
+  FAILED
+}
+
+model Shipment {
+  id           String         @id @default(cuid())
+  orderId      String
+  order        Order          @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  methodId     String
+  method       ShippingMethod @relation(fields: [methodId], references: [id])
+  status       ShipmentStatus @default(PENDING)
+  trackingCode String?
+  packages     Json? // csomagolási terv (darabszám, méret, tömeg)
+  scheduledAt  DateTime?
+  deliveredAt  DateTime?
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+}
+
+enum ReturnType {
+  RETURN // elállás / visszáru
+  COMPLAINT // reklamáció
+}
+
+enum ReturnStatus {
+  REQUESTED
+  APPROVED
+  REJECTED
+  RECEIVED
+  REFUNDED
+  RESOLVED
+}
+
+model ReturnRequest {
+  id         String       @id @default(cuid())
+  number     String       @unique
+  orderId    String
+  order      Order        @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  userId     String?
+  user       User?        @relation(fields: [userId], references: [id], onDelete: SetNull)
+  type       ReturnType
+  status     ReturnStatus @default(REQUESTED)
+  reason     String
+  items      Json // [{ orderItemId, quantity }]
+  resolution String?
+  createdAt  DateTime     @default(now())
+  updatedAt  DateTime     @updatedAt
+}
+
+model InvoiceReference {
+  id         String   @id @default(cuid())
+  orderId    String
+  order      Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  provider   String // "mock" | később "szamlazzhu" | "billingo"
+  externalId String?
+  number     String
+  kind       String   @default("invoice") // invoice | proforma | storno
+  /// Idempotencia-kulcs: rendelésenként legfeljebb egy számla ("invoice:<orderId>"). NULL = régi sor / más bizonylat.
+  issueKey   String?  @unique
+  totalGross Int? // a kiállított bizonylat bruttó végösszege (egyezik a rendelésével)
+  pdfUrl     String?
+  isTest     Boolean  @default(true)
+  createdAt  DateTime @default(now())
+}
+
+enum OutboxStatus {
+  PENDING // futtatásra vár (runAfter után)
+  RUNNING // egy feldolgozó lefoglalta (lockedUntil-ig)
+  DONE
+  DEAD // a próbálkozások elfogytak – kézi beavatkozás kell
+}
+
+/// Tranzakciós outbox: a fizetés könyvelésével egy tranzakcióban jön létre, a mellékhatás
+/// (számla, e-mail) commit után fut, és hiba esetén újrapróbálható. A `key` idempotens.
+model OutboxJob {
+  id          String       @id @default(cuid())
+  key         String       @unique // pl. "order.invoice:<orderId>"
+  kind        String // "order.invoice" | "order.payment_email"
+  orderId     String?
+  payload     Json?
+  status      OutboxStatus @default(PENDING)
+  attempts    Int          @default(0)
+  lastError   String?
+  runAfter    DateTime     @default(now())
+  lockedUntil DateTime?
+  doneAt      DateTime?
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  @@index([status, runAfter])
+  @@index([orderId])
+}
+
+// -----------------------------------------------------------------------------
+// 5. FELTÖLTÉSEK
+// -----------------------------------------------------------------------------
+
+enum UploadPurpose {
+  PRODUCT_IMAGE
+  DOCUMENT
+}
+
+/// Privát fájl. Képeket újrakódolunk (EXIF/GPS eltávolítás), és csak
+/// jogosultság-ellenőrzés után szolgáljuk ki (/api/uploads/[id]).
+model Upload {
+  id               String            @id @default(cuid())
+  ownerId          String?
+  owner            User?             @relation(fields: [ownerId], references: [id], onDelete: SetNull)
+  anonymousToken   String?
+  purpose          UploadPurpose
+  storageKey       String            @unique
+  mimeType         String
+  sizeBytes        Int
+  width            Int?
+  height           Int?
+  originalName     String?
+  createdAt        DateTime          @default(now())
+  productDocuments ProductDocument[]
+  partnerDocuments PartnerDocument[]
+}
+
+// -----------------------------------------------------------------------------
+// 6. MARKETING & TARTALOM
+// -----------------------------------------------------------------------------
+
+enum ContentType {
+  GUIDE // szakmai útmutató
+  LANDING // landing page
+  PAGE // statikus oldal (ÁSZF, adatkezelés…)
+}
+
+model ContentPage {
+  id             String      @id @default(cuid())
+  slug           String      @unique
+  type           ContentType
+  title          String
+  excerpt        String?
+  body           String // markdown
+  seoTitle       String?
+  seoDescription String?
+  keywords       String[]    @default([])
+  isPublished    Boolean     @default(false)
+  publishedAt    DateTime?
+  authorName     String?
+  i18n           Json?
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+}
+
+model SeoOverride {
+  id          String   @id @default(cuid())
+  path        String   @unique
+  title       String?
+  description String?
+  noindex     Boolean  @default(false)
+  canonical   String?
+  updatedAt   DateTime @updatedAt
+}
+
+/// Első feles, anonim eseménynapló (GA4-kompatibilis eseménynevekkel).
+model AnalyticsEvent {
+  id        String   @id @default(cuid())
+  name      String // product_view | add_to_cart | begin_checkout | purchase | ...
+  sessionId String? // anonim munkamenet-azonosító
+  userId    String?
+  path      String?
+  params    Json?
+  isTest    Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  @@index([name, createdAt])
+}
+
+// -----------------------------------------------------------------------------
+// 7. RENDSZER
+// -----------------------------------------------------------------------------
+
+model Setting {
+  key           String   @id
+  value         Json
+  description   String?
+  isPlaceholder Boolean  @default(false)
+  updatedAt     DateTime @updatedAt
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorId    String?
+  actor      User?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  action     String // pl. "product.update", "order.status", "partner.approve"
+  entityType String
+  entityId   String?
+  before     Json?
+  after      Json?
+  ip         String?
+  createdAt  DateTime @default(now())
+
+  @@index([entityType, entityId])
+  @@index([createdAt])
+}
+
+/// Demó postafiók: a dev-outbox szolgáltató ide ír, SEMMIT nem küld ki.
+model OutboundEmail {
+  id          String   @id @default(cuid())
+  to          String
+  subject     String
+  html        String
+  text        String?
+  template    String
+  provider    String   @default("dev-outbox")
+  status      String   @default("captured") // captured | sent | failed
+  /// a valódi szolgáltató üzenetazonosítója (pl. Brevo messageId)
+  externalId  String?
+  relatedType String?
+  relatedId   String?
+  createdAt   DateTime @default(now())
+}
+
+enum IntegrationMode {
+  DISABLED
+  MOCK
+  SANDBOX
+  LIVE // csak hitelesítés + kifejezett jóváhagyás után (fejlesztésben tiltott)
+}
+
+model IntegrationConfig {
+  id          String          @id @default(cuid())
+  category    String // payment | shipping | invoicing | visualization_photo | visualization_3d | ar | analytics | email
+  provider    String
+  mode        IntegrationMode @default(MOCK)
+  isPrimary   Boolean         @default(false)
+  priority    Int             @default(0) // fallback sorrend
+  settings    Json? // NEM titok! Kulcsok csak környezeti változóban.
+  lastCheckAt DateTime?
+  lastStatus  String?
+  updatedAt   DateTime        @updatedAt
+
+  @@unique([category, provider])
+}
+
+/// Rögzített ablakos kérésfékezés (rate limiting) számlálói. Postgres-alapú, így több
+/// példány és újraindítás esetén is közös; külön Redis szolgáltatás nem szükséges.
+model RateLimitBucket {
+  key         String   @id
+  windowStart DateTime
+  count       Int
+  expiresAt   DateTime
+
+  @@index([expiresAt])
+}

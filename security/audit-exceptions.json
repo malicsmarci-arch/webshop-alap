@@ -1,0 +1,41 @@
+{
+  "$comment": "Elfogadott függőség-sérülékenységek indoklással és felülvizsgálati határidővel. A `pnpm audit:check` elbukik, ha új magas/kritikus tétel jelenik meg, vagy egy kivétel határideje lejárt.",
+  "exceptions": [
+    {
+      "id": "GHSA-mrhx-c7xc-m3w5",
+      "module": "zod",
+      "severity": "high",
+      "reason": "Javítás csak a zod 4.6.6-ban (major API-váltás, 38 fájl). A sérülékenység: korlát nélküli tömbséma minden hibás elemhez hibaobjektumot gyűjt.",
+      "mitigation": "Minden gyűjteményséma a boundedArray / boundedRecord segédet használja, amely a hosszt az elemek előtt ellenőrzi és azonnal megáll (src/lib/zod-bounded.ts, tesztelve: 20 000 elem → 1 hiba). A JSON-kérések 64 KB-ra, a Server Actionök 1 MB-ra korlátozottak.",
+      "reviewBy": "2027-01-31",
+      "plan": "zod 4 migráció külön feladatként"
+    },
+    {
+      "id": "GHSA-ggr8-5vv4-36mx",
+      "module": "deepmerge-ts",
+      "severity": "high",
+      "reason": "Csak a Prisma CLI (@prisma/config 6.19.3) használja a saját konfigurációs fájljainak összefésüléséhez; felhasználói adat nem jut hozzá. A Prisma 6-nak nincs javított kiadása.",
+      "mitigation": "Nem érhető el kívülről jövő bemenettel.",
+      "reviewBy": "2027-01-31",
+      "plan": "Prisma 7-re váltáskor (a package.json#prisma kivezetésével együtt)"
+    },
+    {
+      "id": "GHSA-7589-6fvf-x4pw",
+      "module": "effect",
+      "severity": "high",
+      "reason": "Csak a Prisma CLI (@prisma/config 6.19.3) konfigurációbetöltője használja; Schema.TemplateLiteral nem kap felhasználói bemenetet. A Prisma 6-nak nincs javított kiadása.",
+      "mitigation": "Nem érhető el kívülről jövő bemenettel.",
+      "reviewBy": "2027-01-31",
+      "plan": "Prisma 7-re váltáskor"
+    },
+    {
+      "id": "GHSA-g3hv-75wg-m249",
+      "module": "minimatch",
+      "severity": "moderate",
+      "reason": "Csak fejlesztői eszköz (eslint-config-next → typescript-estree); a mintákat a saját konfigurációnk adja, a futtató image-ben nincs.",
+      "mitigation": "Nem része a production függőségeknek.",
+      "reviewBy": "2027-01-31",
+      "plan": "eslint-config-next frissítésekor"
+    }
+  ]
+}
