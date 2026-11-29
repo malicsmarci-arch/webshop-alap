@@ -46,7 +46,7 @@ describe("képfelismerés tartalom alapján", () => {
 describe("biztonsági fejlécek", () => {
   it("alapból noindex; csak PUBLIC_INDEXING=true mellett indexelhető, az admin és az API akkor sem", () => {
     expect(securityHeaders({ NODE_ENV: "production" })["X-Robots-Tag"]).toContain("noindex");
-    expect(securityHeaders({ NODE_ENV: "production", PUBLIC_INDEXING: "true" })["X-Robots-Tag"]).toBeUndefined();
+    expect(securityHeaders({ NODE_ENV: "production", PUBLIC_INDEXING: "true", SITE_URL: "https://pelda.hu" })["X-Robots-Tag"]).toBeUndefined();
     expect(securityHeaders({ PUBLIC_INDEXING: "true" }, "/admin")["X-Robots-Tag"]).toContain("noindex");
     expect(securityHeaders({ PUBLIC_INDEXING: "true" }, "/api/ajanlat")["X-Robots-Tag"]).toContain("noindex");
     expect(isIndexable({})).toBe(false);
@@ -97,5 +97,50 @@ describe("tárolás és e-mail", () => {
     expect(html).not.toContain("<script>");
     expect(html).toContain("&lt;b&gt;X&lt;/b&gt;");
     expect(text).toContain("Név: <b>X</b>");
+  });
+});
+
+describe("audit-javítások (P1-2, P1-3, P1-4)", () => {
+  it("P1-3: a törzs olvasása a korlátnál megszakad, Content-Length nélkül is", async () => {
+    const { readBodyLimited, BodyTooLargeError, parseFormData } = await import("./body");
+    const stream = (chunks: number, size: number) => {
+      let i = 0;
+      return new ReadableStream<Uint8Array>({ pull: (c) => (i++ < chunks ? c.enqueue(new Uint8Array(size)) : c.close()) });
+    };
+    const req = (body: BodyInit, headers: Record<string, string> = {}) => new Request("http://x/", { method: "POST", body, headers, duplex: "half" } as RequestInit);
+    expect((await readBodyLimited(req(stream(3, 100)), 1000)).length).toBe(300);
+    await expect(readBodyLimited(req(stream(50, 100)), 1000)).rejects.toBeInstanceOf(BodyTooLargeError);
+    await expect(readBodyLimited(req(stream(40, 1024 * 1024)), 1000)).rejects.toBeInstanceOf(BodyTooLargeError); // 40 MB: a levezetési korlát fölött megszakítva
+    await expect(readBodyLimited(req("x", { "content-length": "999999" }), 1000)).rejects.toBeInstanceOf(BodyTooLargeError);
+    await expect(parseFormData(Buffer.from("x"), "application/json")).rejects.toThrow();
+  });
+  it("P1-4: a kliens-IP a megbízható proxyk száma szerint, hamisított elemek figyelmen kívül", async () => {
+    const { trustedProxyHops } = await import("./rate-limit");
+    const h = (xff: string) => (n: string) => (n === "x-forwarded-for" ? xff : null);
+    // 1 proxy: az utolsó elem (a proxy írta) – a kliens által elé hamisított értékek nem számítanak
+    expect(clientIpFrom(h("6.6.6.6, 1.2.3.4"), {})).toBe("1.2.3.4");
+    // 2 proxy (CDN + platform): hátulról a második
+    expect(clientIpFrom(h("6.6.6.6, 1.2.3.4, 172.16.0.1"), { TRUSTED_PROXY_HOPS: "2" })).toBe("1.2.3.4");
+    // a lánc rövidebb a vártnál (a kérés megkerült egy proxyt): a legközelebbi küldő
+    expect(clientIpFrom(h("1.2.3.4"), { TRUSTED_PROXY_HOPS: "2" })).toBe("1.2.3.4");
+    expect(trustedProxyHops({ TRUSTED_PROXY_HOPS: "0" })).toBe(1);
+    expect(trustedProxyHops({ TRUSTED_PROXY_HOPS: "abc" })).toBe(1);
+    expect(configIssues({ TRUSTED_PROXY_HOPS: "9" }).some((i) => i.includes("TRUSTED_PROXY_HOPS"))).toBe(true);
+  });
+  it("P1-2: a build megáll hiányzó vagy alkalmatlan SITE_URL esetén", async () => {
+    const { assertBuildSiteUrl } = await import("../../next.config");
+    expect(() => assertBuildSiteUrl({})).toThrow(/SITE_URL nincs megadva/);
+    expect(() => assertBuildSiteUrl({ SITE_URL: "http://pelda.hu" })).toThrow(/https/);
+    expect(() => assertBuildSiteUrl({ SITE_URL: "nem-cim" })).toThrow(/érvénytelen/);
+    expect(() => assertBuildSiteUrl({ SITE_URL: "http://localhost:3000", PUBLIC_INDEXING: "true" })).toThrow(/localhost/);
+    expect(assertBuildSiteUrl({ SITE_URL: "https://www.pelda.hu/" })).toBe("https://www.pelda.hu");
+    expect(assertBuildSiteUrl({ SITE_URL: "http://localhost:3000" })).toBe("http://localhost:3000");
+  });
+  it("P1-2: a beégetett cím elsőbbséget élvez, indexelés csak nyilvános https címmel", () => {
+    expect(siteUrl({ BUILD_SITE_URL: "https://beegetett.hu", SITE_URL: "https://futasideju.hu" })).toBe("https://beegetett.hu");
+    expect(isIndexable({ PUBLIC_INDEXING: "true", SITE_URL: "http://localhost:3000" })).toBe(false);
+    expect(isIndexable({ PUBLIC_INDEXING: "true", SITE_URL: "https://pelda.hu" })).toBe(true);
+    expect(configIssues({ BUILD_SITE_URL: "https://a.hu", SITE_URL: "https://b.hu" }).some((i) => i.includes("eltér a buildkor"))).toBe(true);
+    expect(configIssues({ BUILD_PUBLIC_INDEXING: "false", PUBLIC_INDEXING: "true", SITE_URL: "https://a.hu" }).some((i) => i.includes("PUBLIC_INDEXING"))).toBe(true);
   });
 });

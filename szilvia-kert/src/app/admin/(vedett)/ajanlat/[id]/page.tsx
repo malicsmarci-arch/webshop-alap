@@ -3,10 +3,12 @@ import { notFound } from "next/navigation";
 import type { QuoteStatus } from "@prisma/client";
 import { dateTime, MAIL_LABEL, STATUS_LABEL } from "@/components/admin/labels";
 import { contactPreferenceLabel, frequencyLabel, gardenSizeLabel, serviceLabel } from "@/lib/quote";
+import { requireAdmin } from "@/server/admin-auth";
 import { db } from "@/server/db";
 import { deleteQuoteAction, updateQuoteAction } from "../../../actions";
 
 export default async function QuoteDetail({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ mentve?: string }> }) {
+  await requireAdmin(); // az oldalban is, nem csak a layoutban (lásd a lista oldalát)
   const { id } = await params;
   const q = await db.quoteRequest.findUnique({ where: { id }, include: { photos: { orderBy: { createdAt: "asc" } } } });
   if (!q) notFound();

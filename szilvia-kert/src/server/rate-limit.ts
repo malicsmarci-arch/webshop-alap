@@ -21,7 +21,14 @@ export const RATE_RULES = {
   photoUpload: { name: "photo-upload", limit: 40, windowSec: 10 * 60 },
   event: { name: "event", limit: 300, windowSec: 60 },
   adminLoginFail: { name: "admin-login-fail", limit: 8, windowSec: 15 * 60 },
+  // IP-től FÜGGETLEN felső korlátok. A kliens-IP a proxy-beállítástól függ és hamisítható lehet,
+  // ezért a legfontosabb végpontokat egy közös számláló is védi: ezt IP-cserével nem lehet megkerülni.
+  adminLoginFailGlobal: { name: "admin-login-fail-global", limit: 40, windowSec: 15 * 60 },
+  quoteSubmitGlobal: { name: "quote-submit-global", limit: 120, windowSec: 60 * 60 },
+  photoUploadGlobal: { name: "photo-upload-global", limit: 600, windowSec: 10 * 60 },
 } satisfies Record<string, RateRule>;
+
+export const GLOBAL_SUBJECT = "*";
 
 export async function hit(rule: RateRule, subject: string, now = new Date()): Promise<{ ok: boolean; retryAfterSec: number }> {
   const key = `${rule.name}:${subject}`.slice(0, 200);
@@ -54,17 +61,34 @@ export async function peek(rule: RateRule, subject: string, now = new Date()): P
   }
 }
 
+/** Hány megbízható proxy áll az alkalmazás előtt (TRUSTED_PROXY_HOPS, alapérték 1; érvénytelen érték → 1). */
+export function trustedProxyHops(env: Env = process.env): number {
+  const n = Number(env.TRUSTED_PROXY_HOPS ?? "1");
+  return Number.isInteger(n) && n >= 1 && n <= 5 ? n : 1;
+}
+
 /**
- * Kliens-IP: az X-Forwarded-For UTOLSÓ eleme (a legközelebbi megbízható proxy fűzi hozzá);
- * CLIENT_IP_HEADER=cf-connecting-ip csak akkor érvényes, ha a közvetlen küldő Cloudflare-edge.
+ * Kliens-IP meghatározása.
+ *
+ * Az X-Forwarded-For elejét a kliens tetszőlegesen hamisíthatja; megbízni csak azokban az elemekben lehet,
+ * amelyeket a SAJÁT proxyink fűztek hozzá – ezek a lista VÉGÉN állnak. Ha N megbízható proxy van az
+ * alkalmazás előtt (TRUSTED_PROXY_HOPS=N), a valódi kliens a hátulról N-edik elem.
+ *   - egy proxy (pl. Railway edge, nginx):        TRUSTED_PROXY_HOPS=1 (alapérték)
+ *   - CDN + platform-proxy (pl. Cloudflare→Railway): TRUSTED_PROXY_HOPS=2, vagy CLIENT_IP_HEADER=cf-connecting-ip
+ *
+ * FONTOS: az alkalmazás NEM tehető ki közvetlenül az internetre proxy nélkül – ekkor a fejléc teljes
+ * egészében a klienstől jön. Erre az esetre (és hibás beállításra) szolgálnak az IP-független globális korlátok.
  */
 export function clientIpFrom(get: (name: string) => string | null, env: Env = process.env): string {
   const hops = (get("x-forwarded-for") ?? "").split(",").map((s) => s.trim()).filter(Boolean);
-  const peer = hops.length ? hops[hops.length - 1] : null;
+  const n = trustedProxyHops(env);
+  // ha a lista rövidebb, mint a várt proxyk száma, a kérés megkerülte valamelyik proxyt → a legközelebbi küldőt vesszük
+  const peerOfChain = hops.length ? hops[hops.length - 1] : null;
+  const peer = hops.length >= n ? hops[hops.length - n] : peerOfChain;
   const custom = env.CLIENT_IP_HEADER?.trim().toLowerCase();
   if (custom) {
     const v = get(custom)?.split(",")[0]?.trim();
-    const trusted = custom === "cf-connecting-ip" ? !!peer && isCloudflareIp(peer) : true;
+    const trusted = custom === "cf-connecting-ip" ? !!peerOfChain && isCloudflareIp(peerOfChain) : true;
     if (v && trusted) return v.slice(0, 64);
   }
   return peer?.slice(0, 64) ?? get("x-real-ip")?.trim().slice(0, 64) ?? "unknown";
@@ -85,4 +109,13 @@ export class RateLimitError extends UserError {
 export async function enforce(rule: RateRule, subject?: string): Promise<void> {
   const r = await hit(rule, subject ?? (await clientIp()));
   if (!r.ok) throw new RateLimitError(r.retryAfterSec);
+}
+
+/** IP-független, közös korlát (lásd RATE_RULES megjegyzését). */
+export async function enforceGlobal(rule: RateRule): Promise<void> {
+  const r = await hit(rule, GLOBAL_SUBJECT);
+  if (!r.ok) {
+    log.warn("globális kérésfékezés életbe lépett", { rule: rule.name });
+    throw new RateLimitError(r.retryAfterSec);
+  }
 }

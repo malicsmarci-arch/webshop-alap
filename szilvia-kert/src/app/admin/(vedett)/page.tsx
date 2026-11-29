@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { QuoteStatus } from "@prisma/client";
 import { dateTime, STATUS_LABEL, STATUS_STYLE } from "@/components/admin/labels";
 import { serviceLabel } from "@/lib/quote";
+import { requireAdmin } from "@/server/admin-auth";
 import { db } from "@/server/db";
 import { configIssues } from "@/server/env";
 import { retryFailedNotifications } from "@/server/quotes";
@@ -18,6 +19,8 @@ const EVENT_LABEL: Record<string, string> = {
 };
 
 export default async function AdminInbox({ searchParams }: { searchParams: Promise<{ allapot?: string }> }) {
+  // Az ellenőrzés az OLDALBAN van, nem csak a layoutban: részleges (RSC) lekérésnél a Next.js a layoutot kihagyhatja.
+  await requireAdmin();
   const filter = (await searchParams).allapot as QuoteStatus | undefined;
   const where = filter && filter in STATUS_LABEL ? { status: filter } : { status: { not: "SPAM" as QuoteStatus } };
   await retryFailedNotifications().catch(() => undefined);
@@ -51,6 +54,13 @@ export default async function AdminInbox({ searchParams }: { searchParams: Promi
           </Link>
         ))}
       </nav>
+
+      {!filter && count("SPAM") > 0 && (
+        <p className="mt-4 text-[0.9375rem] text-ink-soft">
+          {count("SPAM")} beküldést a rendszer robotgyanúsnak jelölt, ezekről nem ment értesítés.{" "}
+          <Link href="/admin?allapot=SPAM" className="link">Nézze át őket</Link> – előfordulhat köztük valódi érdeklődő.
+        </p>
+      )}
 
       {quotes.length === 0 ? (
         <p className="mt-8 rounded-2xl bg-white p-8 text-ink-soft">Itt jelennek meg a weboldalról érkező ajánlatkérések. Még nincs egy sem ebben a nézetben.</p>

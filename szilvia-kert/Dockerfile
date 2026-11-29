@@ -10,6 +10,7 @@ COPY package.json pnpm-lock.yaml ./
 COPY prisma ./prisma
 RUN pnpm install --frozen-lockfile
 COPY . .
+# KÖTELEZŐ: a végleges https:// cím. Nélküle a build hibával megáll (next.config.ts).
 ARG SITE_URL
 ARG PUBLIC_INDEXING=false
 ARG NEXT_PUBLIC_GA4_ID

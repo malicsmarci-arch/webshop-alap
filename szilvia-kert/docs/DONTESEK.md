@@ -59,6 +59,9 @@ használaton kívüli kereskedelmi kód.
 - **Nem vész el érdeklődő:** a kérés előbb az adatbázisba kerül, az e-mail csak utána megy; a sikertelen értesítés
   újrapróbálkozik, és a postafiókban mindenképp látszik. A félkész kitöltést a böngészőfül megőrzi.
 - **Robotok ellen** captcha helyett rejtett mező, minimális kitöltési idő és kérésfékezés – a látogatónak nulla súrlódás.
+  A gyanús beküldés nem vész el: „Kéretlen” állapotban mentődik. Sikerüzenet csak mentett kéréshez (azonosítóval) jár.
+- **Jogosultság:** minden admin oldal és szerverakció maga ellenőrzi a belépést; a layout ellenőrzése önmagában nem véd
+  (a Next.js részleges renderelésnél kihagyhatja). Ezt a `tests/e2e/security.spec.ts` őrzi.
 
 ## 5. Tudatos egyszerűsítések
 

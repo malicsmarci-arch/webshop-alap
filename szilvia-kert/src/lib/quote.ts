@@ -82,8 +82,8 @@ export const quoteSchema = stepNeedSchema
   .extend({
     draftToken: z.string().regex(/^[A-Za-z0-9-]{16,64}$/),
     sourcePath: clean(200).optional(),
-    /** mézesbödön: ember nem tölti ki */
-    website: z.string().max(200).optional(),
+    /** mézesbödön: ember nem tölti ki. Szándékosan semmitmondó név, hogy a böngésző automatikus kitöltése ne találjon rá. */
+    hp: z.string().max(200).optional(),
     /** az űrlap megnyitása óta eltelt idő (ms) */
     elapsedMs: z.number().int().nonnegative().optional(),
   })

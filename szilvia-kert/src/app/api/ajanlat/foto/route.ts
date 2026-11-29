@@ -1,20 +1,22 @@
 import { NextResponse } from "next/server";
 import { PHOTO_RULES } from "@/lib/quote";
+import { parseFormData, readBodyLimited } from "@/server/body";
 import { db } from "@/server/db";
 import { publicError, UserError } from "@/server/errors";
 import { processAndStoreImage } from "@/server/images";
 import { log } from "@/server/log";
-import { enforce, RATE_RULES } from "@/server/rate-limit";
+import { enforce, enforceGlobal, RATE_RULES } from "@/server/rate-limit";
 
 const TOKEN = /^[A-Za-z0-9-]{16,64}$/;
 
 /** Egy kertfotó feltöltése az űrlap kitöltése közben. A válasz azonosítóját az elküldéskor hivatkozza az űrlap. */
 export async function POST(req: Request) {
   try {
-    const declared = Number(req.headers.get("content-length") ?? 0);
-    if (declared > PHOTO_RULES.maxUploadBytes + 100_000) throw new UserError("Ez a kép túl nagy (legfeljebb 8 MB tölthető fel).", "too_large");
     await enforce(RATE_RULES.photoUpload);
-    const form = await req.formData();
+    await enforceGlobal(RATE_RULES.photoUploadGlobal);
+    // adatfolyamként, kemény korláttal olvasunk – túlméretes törzs nem kerülhet a memóriába
+    const body = await readBodyLimited(req, PHOTO_RULES.maxUploadBytes + 200_000, "Ez a kép túl nagy (legfeljebb 8 MB tölthető fel).");
+    const form = await parseFormData(body, req.headers.get("content-type"));
     const file = form.get("file");
     const draftToken = String(form.get("draftToken") ?? "");
     if (!TOKEN.test(draftToken)) throw new UserError("Hibás kérés.", "bad_request");

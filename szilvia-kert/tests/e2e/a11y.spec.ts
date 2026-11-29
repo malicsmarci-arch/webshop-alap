@@ -31,6 +31,7 @@ test("billentyűzettel végigjárható: ugrólink, fókusz a lépés címsorán"
   await page.keyboard.press("Tab");
   await expect(page.getByRole("link", { name: "Ugrás a tartalomra" })).toBeFocused();
   await page.goto("/ajanlatkeres");
+  await expect(page.locator("form")).toHaveAttribute("aria-busy", "false"); // megvárjuk, míg az űrlap interaktív
   await page.getByRole("checkbox", { name: "Fűnyírás, gyepápolás" }).focus();
   await page.keyboard.press("Space");
   await page.getByRole("radio", { name: "Egyszeri munka" }).focus();

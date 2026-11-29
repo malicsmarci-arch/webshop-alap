@@ -18,11 +18,17 @@ function newReference(): string {
 
 export type QuoteWithPhotos = QuoteRequest & { photos: QuotePhoto[] };
 
-export async function createQuote(input: QuoteInput): Promise<QuoteWithPhotos> {
+/**
+ * @param suspicious robotgyanús beküldés: ugyanúgy MENTJÜK, csak „Kéretlen” állapotban és értesítés nélkül.
+ * Így egy tévesen robotnak nézett valódi érdeklődő sem vész el – az adminban megtalálható.
+ */
+export async function createQuote(input: QuoteInput, suspicious = false): Promise<QuoteWithPhotos> {
   const quote = await db.$transaction(async (tx) => {
     const created = await tx.quoteRequest.create({
       data: {
         reference: newReference(),
+        status: suspicious ? "SPAM" : "NEW",
+        notifyStatus: suspicious ? "SKIPPED" : "PENDING",
         name: input.name,
         phone: normalizePhone(input.phone),
         email: input.email || null,
@@ -35,14 +41,14 @@ export async function createQuote(input: QuoteInput): Promise<QuoteWithPhotos> {
         consentAt: new Date(),
         consentVersion: CONSENT_VERSION,
         sourcePath: input.sourcePath ?? null,
-        customerMail: input.email ? "PENDING" : "SKIPPED",
+        customerMail: input.email && !suspicious ? "PENDING" : "SKIPPED",
       },
     });
     // csak az ehhez a kitöltéshez (draftToken) tartozó, még szabad fotók kapcsolhatók
     if (input.photoIds.length) await tx.quotePhoto.updateMany({ where: { id: { in: input.photoIds }, draftToken: input.draftToken, quoteId: null }, data: { quoteId: created.id } });
     return tx.quoteRequest.findUniqueOrThrow({ where: { id: created.id }, include: { photos: { orderBy: { createdAt: "asc" } } } });
   });
-  log.info("ajánlatkérés rögzítve", { reference: quote.reference, photos: quote.photos.length });
+  log.info("ajánlatkérés rögzítve", { reference: quote.reference, photos: quote.photos.length, suspicious });
   return quote;
 }
 
@@ -67,7 +73,7 @@ const MAX_ATTACH_BYTES = 8 * 1024 * 1024;
 /** Értesítés Szilviának (a fotókkal csatolmányként) és visszaigazolás az érdeklődőnek. Hiba esetén később újrapróbálható. */
 export async function sendQuoteMails(q: QuoteWithPhotos): Promise<void> {
   const notifyTo = process.env.NOTIFY_EMAIL?.trim();
-  if (q.notifyStatus !== "SENT") {
+  if (q.notifyStatus === "PENDING" || q.notifyStatus === "FAILED") {
     try {
       if (!notifyTo) {
         await db.quoteRequest.update({ where: { id: q.id }, data: { notifyStatus: "SKIPPED" } });

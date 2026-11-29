@@ -149,7 +149,9 @@ test("a félbehagyott kitöltés megmarad az oldal újratöltése után", async 
   await expect(page.getByLabel(/Mit kellene elvégezni/)).toHaveValue("Megmaradó szöveg");
 });
 
-test("az API a kliens megkerülésével sem fogad el hibás adatot, álcázott fájlt vagy robotot", async ({ request }) => {
+test("az API a kliens megkerülésével sem fogad el hibás adatot vagy álcázott fájlt", async ({ playwright, baseURL }) => {
+  // saját „kliens-IP”, hogy a többi teszt kérésfékezési keretét ne fogyassza
+  const request = await playwright.request.newContext({ baseURL, extraHTTPHeaders: { "x-forwarded-for": `198.51.100.${test.info().project.name === "mobile" ? 21 : 20}` } });
   const bad = await request.post("/api/ajanlat", { data: { services: [], name: "" } });
   expect(bad.status()).toBe(422);
   expect((await bad.json()).fields.services).toBeTruthy();
@@ -162,17 +164,12 @@ test("az API a kliens megkerülésével sem fogad el hibás adatot, álcázott f
   const corrupt = await upload("kep.jpg", "image/jpeg", Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(200)]));
   expect((await corrupt.json()).code).toBe("corrupt");
   const big = await upload("nagy.jpg", "image/jpeg", Buffer.concat([Buffer.from([0xff, 0xd8, 0xff]), Buffer.alloc(9 * 1024 * 1024)]));
-  expect(big.status()).toBe(400);
+  expect(big.status()).toBe(413);
   expect((await big.json()).code).toBe("too_large");
   expect((await request.post("/api/ajanlat/foto", { multipart: { draftToken: "../x", file: { name: "a.jpg", mimeType: "image/jpeg", buffer: Buffer.from("x") } } })).status()).toBe(400);
 
-  // mézesbödön: sikert mutat, de nem ment
-  const valid = { services: ["soveny"], frequency: "egyszeri", settlement: "Keszthely", message: "", photoIds: [], name: "Robot Róbert", phone: "06301234567", email: "", contactPreference: "telefon", consent: true, draftToken: "api-teszt-token-0123456789" };
-  const bot = await request.post("/api/ajanlat", { data: { ...valid, website: "http://spam.example" } });
-  expect(await bot.json()).toEqual({ ok: true, reference: null });
-  expect(await db.quoteRequest.count({ where: { name: "Robot Róbert" } })).toBe(0);
-
   // más kitöltés fotója nem csatolható idegen tokennel
+  const valid = { services: ["soveny"], frequency: "egyszeri", settlement: "Keszthely", message: "", photoIds: [], name: "", phone: "06301234567", email: "", contactPreference: "telefon", consent: true, draftToken: "api-teszt-token-0123456789" };
   const png = await sharp({ create: { width: 40, height: 40, channels: 3, background: "#fff" } }).png().toBuffer();
   const mine = await (await upload("a.png", "image/png", png)).json();
   const stolen = await request.post("/api/ajanlat", { data: { ...valid, name: "Idegen Token", draftToken: "masik-token-0123456789abc", photoIds: [mine.id], elapsedMs: 5000 } });

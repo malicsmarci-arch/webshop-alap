@@ -11,9 +11,17 @@ Az adatok a `src/config/site.ts` fájlba kerülnek. Az adatkezelési tájékozta
 - **E-mail:** Brevo-fiók hitelesített feladó domainnel → `EMAIL_PROVIDER=brevo`, `BREVO_API_KEY`, `EMAIL_FROM`,
   `NOTIFY_EMAIL` (ide érkeznek az értesítések a fotókkal). E nélkül a kérések csak az `/admin` felületen látszanak.
 - **Titkok:** `SESSION_SECRET` (`openssl rand -hex 32`), `ADMIN_PASSWORD` (min. 12 karakter).
+- **Proxy az alkalmazás előtt – kötelező.** A konténert közvetlenül az internetre kitenni tilos: a látogató IP-címét
+  (kérésfékezés, belépési próbálkozás-korlát) a proxy által hozzáfűzött `X-Forwarded-For` adja. Egy proxy esetén
+  (Railway, nginx) nincs teendő; CDN + platform-proxy esetén `TRUSTED_PROXY_HOPS=2`, Cloudflare mögött
+  `CLIENT_IP_HEADER=cf-connecting-ip`. Hibás beállítás ellen IP-független globális korlátok is védenek.
+- **Feltöltési méret:** az alkalmazás 8 MB fölött 413-mal elutasít; a proxyn is érdemes 10 MB-os korlátot beállítani.
 
 ## 3. Build és indítás (Docker)
-A `SITE_URL` a build során ég be az oldalakba (canonical, sitemap), ezért build-argumentum:
+A `SITE_URL` a build során ég be az oldalakba (canonical, sitemap), ezért build-argumentum. **Nélküle, vagy nem
+`https://` címmel a build hibával megáll** – így nem készülhet localhostos canonicallal éles kép. Ha a futásidejű
+`SITE_URL` vagy `PUBLIC_INDEXING` eltér a buildkoritól, az indulási napló és az `/admin` figyelmeztet, és az
+indexelés tiltva marad.
 
 ```bash
 docker build --build-arg SITE_URL=https://www.pelda.hu --build-arg PUBLIC_INDEXING=false -t szilvia-kert .
@@ -34,6 +42,8 @@ Ha minden adat a helyén van: `PUBLIC_INDEXING=true` (build-argumentumként **é
 
 ## 6. Üzemeltetés
 - Az `/admin` tetején megjelenik, ha valami nincs beállítva (pl. nincs e-mail-értesítés).
+- **Kéretlen szűrő:** a robotgyanús beküldéseket a rendszer nem dobja el, hanem „Kéretlen” állapotban menti,
+  értesítés nélkül. Időnként érdemes átnézni őket – előfordulhat köztük valódi érdeklődő.
 - Ajánlatkérés törlése (pl. az érintett kérésére): az adott kérés oldalán, a fotókkal együtt törlődik.
 - Félbehagyott kitöltések fotói 48 óra után maguktól törlődnek.
 - Adatbázis-mentés: a tárhelyszolgáltató napi mentése vagy `pg_dump`.

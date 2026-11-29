@@ -30,10 +30,10 @@ interface FormState {
   email: string;
   contactPreference: string;
   consent: boolean;
-  website: string;
+  hp: string;
 }
 
-const EMPTY: FormState = { services: [], frequency: "", settlementChoice: "", settlementOther: "", gardenSize: "", message: "", name: "", phone: "", email: "", contactPreference: "telefon", consent: false, website: "" };
+const EMPTY: FormState = { services: [], frequency: "", settlementChoice: "", settlementOther: "", gardenSize: "", message: "", name: "", phone: "", email: "", contactPreference: "telefon", consent: false, hp: "" };
 const STORE_KEY = "kert-ajanlat-piszkozat";
 const OTHER = "__mas";
 const STEPS = ["Miben segíthetek?", "A kert", "Elérhetőség"] as const;
@@ -66,7 +66,7 @@ export function QuoteWizard() {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
-  const [sent, setSent] = useState<{ reference: string | null } | null>(null);
+  const [sent, setSent] = useState<{ reference: string } | null>(null);
   const [draftToken, setDraftToken] = useState("");
   const [ready, setReady] = useState(false);
   const openedAt = useRef(0);
@@ -92,7 +92,7 @@ export function QuoteWizard() {
     const preset = new URLSearchParams(location.search).get("munka");
     const services = [...(restored.services ?? [])];
     if (preset && QUOTE_SERVICES.some((s) => s.id === preset) && !services.includes(preset as QuoteServiceId)) services.push(preset as QuoteServiceId);
-    setForm({ ...EMPTY, ...restored, services, consent: false, website: "" });
+    setForm({ ...EMPTY, ...restored, services, consent: false, hp: "" });
     setDraftToken(/^[A-Za-z0-9-]{16,64}$/.test(token) ? token : newToken());
     setReady(true);
     track("quote_open", preset ?? undefined);
@@ -176,7 +176,7 @@ export function QuoteWizard() {
   const submit = async () => {
     if (sending) return;
     if (!validateStep(2)) return;
-    const body = { ...payload(), draftToken, sourcePath: document.referrer ? new URL(document.referrer).pathname : location.pathname, website: form.website, elapsedMs: Date.now() - openedAt.current };
+    const body = { ...payload(), draftToken, sourcePath: document.referrer ? new URL(document.referrer).pathname : location.pathname, hp: form.hp, elapsedMs: Date.now() - openedAt.current };
     const check = quoteSchema.safeParse(body);
     if (!check.success) {
       showErrors(fieldErrors(check.error));
@@ -187,7 +187,8 @@ export function QuoteWizard() {
     try {
       const res = await fetch("/api/ajanlat", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
       const json = (await res.json().catch(() => ({}))) as { ok?: boolean; reference?: string | null; error?: string; fields?: Record<string, string> };
-      if (!res.ok || !json.ok) {
+      // Sikernek csak az számít, ha a szerver azonosítót is adott: az azonosító bizonyítja, hogy a kérés mentésre került.
+      if (!res.ok || !json.ok || !json.reference) {
         if (json.fields) {
           const keys = Object.keys(json.fields);
           const target = keys.some((k) => ["services", "frequency"].includes(k)) ? 0 : keys.some((k) => ["settlement", "gardenSize", "message", "photoIds"].includes(k)) ? 1 : 2;
@@ -203,7 +204,7 @@ export function QuoteWizard() {
         /* szándékosan üres */
       }
       gaEvent("quote_submit");
-      setSent({ reference: json.reference ?? null });
+      setSent({ reference: json.reference });
       requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: "smooth" }));
     } catch {
       setFormError("Úgy tűnik, nincs internetkapcsolat. A kitöltött adatok megmaradtak – próbálja újra.");
@@ -220,12 +221,10 @@ export function QuoteWizard() {
         <p className="mt-4 max-w-[52ch] text-ink-soft">
           Átnézem, amit írt{photoIds.length ? " és a fotókat" : ""}, és a megadott elérhetőségen jelentkezem az ajánlattal vagy egy-két pontosító kérdéssel.
         </p>
-        {sent.reference && (
-          <p className="mt-5 inline-flex flex-wrap items-baseline gap-x-2 rounded-xl bg-mist px-4 py-3">
-            <span className="text-ink-soft">Az ajánlatkérés azonosítója:</span>
-            <strong className="text-lg tracking-wide">{sent.reference}</strong>
-          </p>
-        )}
+        <p className="mt-5 inline-flex flex-wrap items-baseline gap-x-2 rounded-xl bg-mist px-4 py-3">
+          <span className="text-ink-soft">Az ajánlatkérés azonosítója:</span>
+          <strong className="text-lg tracking-wide">{sent.reference}</strong>
+        </p>
         {SITE.phone && (
           <p className="mt-5">
             Sürgős? Hívjon:{" "}
@@ -418,8 +417,8 @@ export function QuoteWizard() {
           {/* mézesbödön a robotoknak: ember nem látja, nem tölti ki */}
           <div className="absolute left-[-9999px]" aria-hidden>
             <label>
-              Weboldal
-              <input tabIndex={-1} autoComplete="off" value={form.website} onChange={(e) => setForm((f) => ({ ...f, website: e.target.value }))} />
+              Ezt a mezőt hagyja üresen
+              <input tabIndex={-1} name="megerosites-x" autoComplete="off" data-1p-ignore data-lpignore="true" data-form-type="other" value={form.hp} onChange={(e) => setForm((f) => ({ ...f, hp: e.target.value }))} />
             </label>
           </div>
 

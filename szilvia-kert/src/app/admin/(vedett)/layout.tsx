@@ -2,6 +2,11 @@ import Link from "next/link";
 import { requireAdmin } from "@/server/admin-auth";
 import { logoutAction } from "../actions";
 
+/**
+ * FIGYELEM: a layout ellenőrzése önmagában NEM véd. A Next.js részleges renderelésnél kihagyhatja a layoutot,
+ * ezért minden admin `page.tsx` és szerverakció maga is meghívja a `requireAdmin()`-t.
+ * Új admin oldal felvételekor ez kötelező (tests/e2e/security.spec.ts ellenőrzi).
+ */
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   await requireAdmin();
   return (
