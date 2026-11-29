@@ -219,3 +219,12 @@ describe("adatvédelmi javítások (P2-9, P2-10) és kivonatolt admin jelszó (P
     expect(configIssues({ ADMIN_PASSWORD_HASH: "elrontott" }).some((i) => i.includes("ADMIN_PASSWORD_HASH"))).toBe(true);
   });
 });
+
+describe("statikus útvonalak normalizálása (Railway-stagingen talált hiba)", () => {
+  it("a kódolt zárójeleket visszaalakítja, mást nem bánt", async () => {
+    const { normalizeStaticPath } = await import("../middleware");
+    expect(normalizeStaticPath("/_next/static/chunks/app/%28site%29/szolgaltatasok/%5Bslug%5D/page-abc.js")).toBe("/_next/static/chunks/app/(site)/szolgaltatasok/%5Bslug%5D/page-abc.js");
+    expect(normalizeStaticPath("/_next/static/chunks/app/%28SITE%29/x.js")).toBe("/_next/static/chunks/app/(SITE)/x.js");
+    expect(normalizeStaticPath("/_next/static/css/abc.css")).toBe("/_next/static/css/abc.css");
+  });
+});

@@ -110,3 +110,19 @@ test("a főoldal az aktuális hónap teendőit mutatja", async ({ page }) => {
   await expect(page.getByText(new RegExp(`^${month} a kertben$`, "i"))).toBeVisible();
   await expect(page.locator('[aria-current="date"]')).toContainText("Most időszerű");
 });
+
+test("a JavaScript-darabok kódolt zárójeles címen is betöltenek (proxy/CDN-normalizálás)", async ({ page, request }) => {
+  // Regresszió: a Railway-stagingen a `(site)` útvonalcsoport darabjai `%28site%29` formában 404-et adtak,
+  // ezért a szolgáltatásoldalakon „Loading chunk failed” hiba keletkezett.
+  const chunks = new Set<string>();
+  for (const path of ["/", "/szolgaltatasok/funyiras-gyepapolas", "/ajanlatkeres"]) {
+    await page.goto(path);
+    for (const src of await page.locator("script[src]").evaluateAll((els) => els.map((e) => e.getAttribute("src")!))) if (src.includes("(")) chunks.add(src);
+  }
+  expect(chunks.size).toBeGreaterThan(0);
+  for (const src of chunks) {
+    const encoded = src.replace(/\(/g, "%28").replace(/\)/g, "%29");
+    expect((await request.get(src)).status(), src).toBe(200);
+    expect((await request.get(encoded)).status(), encoded).toBe(200);
+  }
+});
