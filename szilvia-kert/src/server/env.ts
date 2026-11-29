@@ -28,6 +28,17 @@ export function isIndexable(env: Env = process.env): boolean {
   return env.PUBLIC_INDEXING === "true" && isPublicHttps(siteUrl(env));
 }
 
+/**
+ * Az ajánlatkérések megőrzési ideje hónapban (QUOTE_RETENTION_MONTHS, 1–120). Beállítás nélkül `null`:
+ * ekkor NINCS automatikus törlés – az értéket az adatkezelő (Szilvia) határozza meg, alapértéket nem találunk ki.
+ */
+export function retentionMonths(env: Env = process.env): number | null {
+  const raw = env.QUOTE_RETENTION_MONTHS?.trim();
+  if (!raw || !/^\d{1,3}$/.test(raw)) return null;
+  const n = Number(raw);
+  return n >= 1 && n <= 120 ? n : null;
+}
+
 export type StorageDriver = "local" | "s3";
 export function storageDriver(env: Env = process.env): StorageDriver | "invalid" {
   const v = (env.STORAGE_DRIVER ?? "local").trim();
@@ -41,8 +52,12 @@ export function configIssues(env: Env = process.env): string[] {
   const secret = env.SESSION_SECRET ?? "";
   if (secret.length < 32 || /change-me/i.test(secret)) issues.push("SESSION_SECRET hiányzik, túl rövid (min. 32) vagy példaérték.");
   const admin = env.ADMIN_PASSWORD ?? "";
-  if (admin && admin.length < 12) issues.push("ADMIN_PASSWORD túl rövid (min. 12 karakter).");
-  if (!admin) issues.push("ADMIN_PASSWORD nincs beállítva – az /admin postafiók le van tiltva.");
+  const adminHash = env.ADMIN_PASSWORD_HASH ?? "";
+  if (adminHash && !/^scrypt\$[a-f0-9]{32}\$[a-f0-9]{128}$/.test(adminHash)) issues.push("ADMIN_PASSWORD_HASH formátuma érvénytelen (előállítás: pnpm admin:hash).");
+  if (!adminHash && admin && admin.length < 12) issues.push("ADMIN_PASSWORD túl rövid (min. 12 karakter).");
+  if (!adminHash && !admin) issues.push("Nincs admin jelszó beállítva (ADMIN_PASSWORD_HASH vagy ADMIN_PASSWORD) – az /admin postafiók le van tiltva.");
+  if (env.QUOTE_RETENTION_MONTHS && retentionMonths(env) === null) issues.push("QUOTE_RETENTION_MONTHS érvénytelen (1–120 közötti egész szám).");
+  if (!env.QUOTE_RETENTION_MONTHS) issues.push("QUOTE_RETENTION_MONTHS nincs beállítva – az ajánlatkérések nem törlődnek automatikusan, és az adatkezelési tájékoztatóból hiányzik a megőrzési idő.");
   const built = env === process.env ? BUILD_SITE_URL : env.BUILD_SITE_URL;
   const builtIndexing = env === process.env ? BUILD_PUBLIC_INDEXING : env.BUILD_PUBLIC_INDEXING;
   if (!isPublicHttps(siteUrl(env))) issues.push(`A weboldal címe (${siteUrl(env)}) nem nyilvános https:// cím – a canonical és a sitemap hibás; az indexelés ezért tiltva marad.`);

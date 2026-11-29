@@ -1,12 +1,12 @@
 import "server-only";
 import { db } from "./db";
 import { log } from "./log";
-import { cleanupOrphanPhotos, retryFailedNotifications } from "./quotes";
+import { cleanupOrphanPhotos, purgeExpiredQuotes, retryFailedNotifications } from "./quotes";
 
 const INTERVAL_MS = 15 * 60_000;
 
 /** Egy karbantartási kör. Minden lépés önállóan hibatűrő: az egyik hibája nem akasztja meg a többit. */
-export async function runMaintenance(now = new Date()): Promise<{ orphans: number; retried: number }> {
+export async function runMaintenance(now = new Date()): Promise<{ orphans: number; retried: number; purged: number }> {
   const step = async <T>(name: string, fallback: T, fn: () => Promise<T>): Promise<T> => {
     try {
       return await fn();
@@ -19,11 +19,13 @@ export async function runMaintenance(now = new Date()): Promise<{ orphans: numbe
   const orphans = await step("gazdátlan fotók törlése", 0, () => cleanupOrphanPhotos(now));
   // elakadt e-mailek újraküldése
   const retried = await step("e-mail-újrapróbálás", 0, () => retryFailedNotifications(now));
+  // a megőrzési időn túli ajánlatkérések törlése (ha be van állítva)
+  const purged = await step("lejárt ajánlatkérések törlése", 0, () => purgeExpiredQuotes(now));
   // lejárt kérésfékező számlálók (IP-címet tartalmaznak) és lejárt munkamenetek
   await step("lejárt számlálók törlése", null, () => db.rateLimitBucket.deleteMany({ where: { expiresAt: { lt: now } } }).then(() => null));
   await step("lejárt munkamenetek törlése", null, () => db.adminSession.deleteMany({ where: { expiresAt: { lt: now } } }).then(() => null));
-  if (orphans || retried) log.info("karbantartás lefutott", { orphans, retried });
-  return { orphans, retried };
+  if (orphans || retried || purged) log.info("karbantartás lefutott", { orphans, retried, purged });
+  return { orphans, retried, purged };
 }
 
 /**

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { createToken, passwordMatches, verifyToken } from "./admin-auth";
-import { configIssues, isIndexable, siteUrl } from "./env";
+import { adminEnabled, createToken, hashPassword, passwordMatches, verifyToken } from "./admin-auth";
+import { configIssues, isIndexable, retentionMonths, siteUrl } from "./env";
 import { sniffImage } from "./images";
 import { clientIpFrom } from "./rate-limit";
 import { contentSecurityPolicy, previewAuthOk, securityHeaders } from "./security-headers";
@@ -78,7 +78,7 @@ describe("környezet", () => {
   });
   it("jelzi a hiányzó éles beállításokat", () => {
     expect(configIssues({}).length).toBeGreaterThan(3);
-    expect(configIssues({ DATABASE_URL: "postgresql://x", SESSION_SECRET: "a".repeat(40), ADMIN_PASSWORD: "eleg-hosszu-jelszo", SITE_URL: "https://pelda.hu", EMAIL_PROVIDER: "brevo", BREVO_API_KEY: "k", EMAIL_FROM: "a@b.hu", NOTIFY_EMAIL: "c@d.hu" })).toEqual([]);
+    expect(configIssues({ DATABASE_URL: "postgresql://x", SESSION_SECRET: "a".repeat(40), ADMIN_PASSWORD: "eleg-hosszu-jelszo", SITE_URL: "https://pelda.hu", EMAIL_PROVIDER: "brevo", BREVO_API_KEY: "k", EMAIL_FROM: "a@b.hu", NOTIFY_EMAIL: "c@d.hu", QUOTE_RETENTION_MONTHS: "12" })).toEqual([]);
   });
   it("kliens-IP: az X-Forwarded-For utolsó eleme, hamisított első elem nem számít", () => {
     const h = (m: Record<string, string>) => (n: string) => m[n] ?? null;
@@ -179,5 +179,43 @@ describe("visszaigazoló levél (P2-11)", () => {
       expect(out).toContain("Sövény, bokrok, metszés");
       expect(out).toContain("2 fotóval");
     }
+  });
+});
+
+describe("adatvédelmi javítások (P2-9, P2-10) és kivonatolt admin jelszó (P3-3)", () => {
+  it("P2-9: a kérésfékező kulcsa nem tartalmazza az IP-címet, mégis determinisztikus", async () => {
+    const { bucketKey, RATE_RULES, GLOBAL_SUBJECT } = await import("./rate-limit");
+    const key = bucketKey(RATE_RULES.quoteSubmit, "203.0.113.77", SECRET);
+    expect(key).not.toContain("203.0.113.77");
+    expect(key).toMatch(/^quote-submit:[a-f0-9]{32}$/);
+    expect(bucketKey(RATE_RULES.quoteSubmit, "203.0.113.77", SECRET)).toBe(key);
+    expect(bucketKey(RATE_RULES.quoteSubmit, "203.0.113.78", SECRET)).not.toBe(key);
+    expect(bucketKey(RATE_RULES.quoteSubmit, "203.0.113.77", "m".repeat(40))).not.toBe(key); // más titokkal más kivonat
+    expect(bucketKey(RATE_RULES.quoteSubmitGlobal, GLOBAL_SUBJECT, SECRET)).toBe("quote-submit-global:*");
+  });
+  it("P2-10: megőrzési idő csak érvényes beállítással; alapérték nincs", async () => {
+    expect(retentionMonths({})).toBeNull();
+    for (const bad of ["0", "121", "-3", "tizenkettő", "1.5", ""]) expect(retentionMonths({ QUOTE_RETENTION_MONTHS: bad })).toBeNull();
+    expect(retentionMonths({ QUOTE_RETENTION_MONTHS: "12" })).toBe(12);
+    expect(configIssues({}).some((i) => i.includes("QUOTE_RETENTION_MONTHS nincs beállítva"))).toBe(true);
+    expect(configIssues({ QUOTE_RETENTION_MONTHS: "999" }).some((i) => i.includes("érvénytelen"))).toBe(true);
+    const { retentionCutoff } = await import("./quotes");
+    expect(retentionCutoff(12, new Date("2027-03-15T10:00:00Z")).toISOString()).toBe("2026-03-15T10:00:00.000Z");
+    expect(retentionCutoff(1, new Date("2027-01-10T00:00:00Z")).toISOString().slice(0, 10)).toBe("2026-12-10");
+  });
+  it("P3-3: kivonatolt jelszó – helyes jelszó egyezik, hibás nem; hibás formátum nem esik vissza a nyílt jelszóra", () => {
+    const hash = hashPassword("nagyon-titkos-jelszo");
+    expect(hash.startsWith("scrypt$")).toBe(true);
+    expect(hash.split("$")).toHaveLength(3);
+    expect(hash).not.toContain("nagyon-titkos");
+    expect(hashPassword("nagyon-titkos-jelszo")).not.toBe(hash); // véletlen só
+    expect(passwordMatches("nagyon-titkos-jelszo", { ADMIN_PASSWORD_HASH: hash })).toBe(true);
+    expect(passwordMatches("masik-jelszo-123", { ADMIN_PASSWORD_HASH: hash })).toBe(false);
+    // ha kivonat van megadva, a nyílt jelszó nem érvényes mellette
+    expect(passwordMatches("nyilt-jelszo-12345", { ADMIN_PASSWORD_HASH: hash, ADMIN_PASSWORD: "nyilt-jelszo-12345" })).toBe(false);
+    expect(passwordMatches("nyilt-jelszo-12345", { ADMIN_PASSWORD_HASH: "elrontott", ADMIN_PASSWORD: "nyilt-jelszo-12345" })).toBe(false);
+    expect(adminEnabled({ ADMIN_PASSWORD_HASH: hash, SESSION_SECRET: SECRET })).toBe(true);
+    expect(adminEnabled({ ADMIN_PASSWORD_HASH: "elrontott", SESSION_SECRET: SECRET })).toBe(false);
+    expect(configIssues({ ADMIN_PASSWORD_HASH: "elrontott" }).some((i) => i.includes("ADMIN_PASSWORD_HASH"))).toBe(true);
   });
 });

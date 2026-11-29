@@ -5,6 +5,7 @@ import { dateTime, MAIL_LABEL, STATUS_LABEL } from "@/components/admin/labels";
 import { contactPreferenceLabel, frequencyLabel, gardenSizeLabel, serviceLabel } from "@/lib/quote";
 import { requireAdmin } from "@/server/admin-auth";
 import { db } from "@/server/db";
+import { retentionMonths } from "@/server/env";
 import { deleteQuoteAction, updateQuoteAction } from "../../../actions";
 
 export default async function QuoteDetail({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ mentve?: string }> }) {
@@ -13,6 +14,8 @@ export default async function QuoteDetail({ params, searchParams }: { params: Pr
   const q = await db.quoteRequest.findUnique({ where: { id }, include: { photos: { orderBy: { createdAt: "asc" } } } });
   if (!q) notFound();
   const saved = (await searchParams).mentve === "1";
+  const months = retentionMonths();
+  const purgeAt = months ? new Date(new Date(q.createdAt).setMonth(q.createdAt.getMonth() + months)) : null;
   const rows: [string, React.ReactNode][] = [
     ["Telefon", <a key="t" href={`tel:${q.phone}`} className="link">{q.phone}</a>],
     ["E-mail", q.email ? <a key="e" href={`mailto:${q.email}`} className="link">{q.email}</a> : "–"],
@@ -83,6 +86,9 @@ export default async function QuoteDetail({ params, searchParams }: { params: Pr
             <input type="hidden" name="id" value={q.id} />
             <h2 className="font-semibold">Törlés</h2>
             <p className="mt-1 text-[0.9375rem] text-ink-soft">Az ajánlatkérés és a fotók véglegesen törlődnek (pl. az ügyfél kérésére).</p>
+            <p className="mt-2 text-[0.9375rem] text-ink-soft">
+              {q.status === "WON" ? "„Megrendelte” állapotban a kérés nem törlődik automatikusan." : purgeAt ? `Automatikus törlés: ${dateTime(purgeAt)}.` : "Automatikus törlés nincs beállítva (QUOTE_RETENTION_MONTHS)."}
+            </p>
             <label className="mt-3 flex items-start gap-2.5 text-[0.9375rem]">
               <input type="checkbox" name="confirm" required className="mt-1 size-5 accent-danger" />
               Értem, hogy ez nem vonható vissza.

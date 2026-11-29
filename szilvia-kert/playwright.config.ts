@@ -1,3 +1,4 @@
+import { randomBytes, scryptSync } from "node:crypto";
 import { defineConfig, devices } from "@playwright/test";
 
 /**
@@ -9,6 +10,9 @@ import { defineConfig, devices } from "@playwright/test";
 const PORT = 3100;
 const TEST_DB = process.env.TEST_DATABASE_URL ?? "postgresql://szilvia:szilvia_dev@localhost:5432/szilvia_kert_test";
 export const E2E_ADMIN_PASSWORD = "e2e-admin-jelszo-2026";
+// a tesztszerver a KIVONATOLT jelszóval fut (ADMIN_PASSWORD_HASH) – az ajánlott éles beállítást teszteljük
+const salt = randomBytes(16).toString("hex");
+const ADMIN_HASH = ["scrypt", salt, scryptSync(E2E_ADMIN_PASSWORD, salt, 64).toString("hex")].join("$");
 
 export default defineConfig({
   testDir: "tests/e2e",
@@ -35,7 +39,8 @@ export default defineConfig({
       NEXT_DIST_DIR: ".next-e2e",
       SITE_URL: `http://localhost:${PORT}`,
       SESSION_SECRET: "e2e-session-secret-0123456789-0123456789",
-      ADMIN_PASSWORD: E2E_ADMIN_PASSWORD,
+      ADMIN_PASSWORD_HASH: ADMIN_HASH,
+      QUOTE_RETENTION_MONTHS: "12",
       EMAIL_PROVIDER: "log",
       STORAGE_DRIVER: "local",
       UPLOAD_DIR: "./storage/e2e-uploads",

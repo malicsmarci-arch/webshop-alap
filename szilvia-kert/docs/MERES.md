@@ -4,7 +4,8 @@ Két réteg van; egyik sem tartalmaz kitalált azonosítót.
 
 ## 1. Saját, névtelen számláló (mindig fut)
 
-`POST /api/esemeny` → `SiteEvent` tábla. **Nem tárol sütit, IP-címet, munkamenet- vagy látogatóazonosítót**, csak az
+`POST /api/esemeny` → `SiteEvent` tábla. **Nem tárol sütit, IP-címet, munkamenet- vagy látogatóazonosítót**
+(a kérésfékező is csak az IP visszafejthetetlen kivonatát tartja, legfeljebb egy óráig), csak az
 esemény nevét, az oldal útvonalát és egy rövid részletet. Az elmúlt 30 nap összesítése az `/admin` alján látszik.
 
 | Esemény | Mikor | Részlet |
@@ -24,7 +25,9 @@ A gombok helyét a `data-track-place` attribútum adja; új szakasznál elég ez
 ## 2. Google Analytics 4 (opcionális)
 
 Bekapcsolás: `NEXT_PUBLIC_GA4_ID` megadása a build során. Ekkor – és csak ekkor – megjelenik egy hozzájárulás-kérő
-sáv; a GA szkript **kizárólag elfogadás után** töltődik be, a CSP is csak ekkor engedi. Azonosító nélkül nincs külső
+sáv; a GA szkript **kizárólag elfogadás után** töltődik be, a CSP is csak ekkor engedi. Consent Mode v2: a hirdetési
+célú tárolás és jelek mindig tiltva maradnak, csak a látogatottságmérés engedélyezett. A döntés az adatkezelési
+oldalon („Mérési hozzájárulás módosítása”) bármikor megváltoztatható; visszavonáskor a GA-sütik törlődnek. Azonosító nélkül nincs külső
 kérés és nincs sáv. GA4-ben konverzióként megjelölendő: `generate_lead` (elküldött ajánlatkérés), `phone_click`.
 
 | Saját esemény | GA4-név |

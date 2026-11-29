@@ -33,7 +33,7 @@ export default function config(phase: string): NextConfig {
     reactStrictMode: true,
     serverExternalPackages: ["sharp", "@prisma/client"],
     // A buildkori értékek beégetve a szerverkódba is: a futásidejű robots.txt és a figyelmeztetések ehhez igazodnak.
-    env: { BUILD_SITE_URL: siteUrl, BUILD_PUBLIC_INDEXING: process.env.PUBLIC_INDEXING === "true" ? "true" : "false" },
+    env: { BUILD_TIME: new Date().toISOString(), BUILD_SITE_URL: siteUrl, BUILD_PUBLIC_INDEXING: process.env.PUBLIC_INDEXING === "true" ? "true" : "false" },
     async redirects() {
       return [{ source: "/kapcsolat", destination: "/ajanlatkeres", permanent: true }];
     },

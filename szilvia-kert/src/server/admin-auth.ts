@@ -1,5 +1,5 @@
 import "server-only";
-import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import { createHmac, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { db } from "./db";
@@ -7,14 +7,22 @@ import type { Env } from "./env";
 
 /**
  * Egyszemélyes admin-belépés az ajánlatkérések postafiókjához.
- * Jelszó: ADMIN_PASSWORD (titokkezelőben). Munkamenet: HMAC-kel aláírt, lejáró süti + adatbázis-sor (visszavonható).
+ * Jelszó: ADMIN_PASSWORD_HASH (ajánlott) vagy ADMIN_PASSWORD (titokkezelőben). Munkamenet: HMAC-kel aláírt, lejáró süti + adatbázis-sor (visszavonható).
  * ADMIN_PASSWORD nélkül az admin le van tiltva.
  */
 const TTL_SEC = 60 * 60 * 12;
 const cookieName = () => (process.env.NODE_ENV === "production" ? "__Host-kert-admin" : "kert-admin");
 
+const HASH_RE = /^scrypt\$([a-f0-9]{32})\$([a-f0-9]{128})$/;
+
+/** Jelszókivonat előállítása (pnpm admin:hash). Formátum: scrypt$<só>$<kivonat>. */
+export function hashPassword(password: string, salt = randomBytes(16).toString("hex")): string {
+  return `scrypt$${salt}$${scryptSync(password, salt, 64).toString("hex")}`;
+}
+
 export function adminEnabled(env: Env = process.env): boolean {
-  return (env.ADMIN_PASSWORD ?? "").length >= 12 && (env.SESSION_SECRET ?? "").length >= 32;
+  const hasPassword = HASH_RE.test(env.ADMIN_PASSWORD_HASH ?? "") || (env.ADMIN_PASSWORD ?? "").length >= 12;
+  return hasPassword && (env.SESSION_SECRET ?? "").length >= 32;
 }
 
 const sign = (payload: string, secret: string) => createHmac("sha256", secret).update(payload).digest("base64url");
@@ -36,7 +44,14 @@ export function verifyToken(token: string | undefined, now = Date.now(), secret 
   return Number(exp) * 1000 > now ? id : null;
 }
 
+/**
+ * Jelszó-ellenőrzés. Elsőbbséget élvez az ADMIN_PASSWORD_HASH (scrypt-kivonat: a környezeti változókhoz
+ * hozzáférő sem látja a jelszót); ennek hiányában a nyílt ADMIN_PASSWORD érvényes (egyszerűbb, de gyengébb).
+ */
 export function passwordMatches(given: string, env: Env = process.env): boolean {
+  const m = HASH_RE.exec(env.ADMIN_PASSWORD_HASH ?? "");
+  if (m) return timingSafeEqual(scryptSync(given, m[1], 64), Buffer.from(m[2], "hex"));
+  if (env.ADMIN_PASSWORD_HASH) return false; // hibás formátumú kivonat mellett nem esünk vissza a nyílt jelszóra
   const expected = env.ADMIN_PASSWORD ?? "";
   if (expected.length < 12) return false;
   // azonos hosszúságú kivonatok összehasonlítása: a hossz sem szivárog ki

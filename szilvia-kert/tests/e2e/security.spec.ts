@@ -194,3 +194,20 @@ test("érvényes, több megabájtos feltöltések megbízhatóan megérkeznek (n
   expect(outcomes).toEqual({ "200": 80 });
   await db.quotePhoto.deleteMany({ where: { draftToken: { startsWith: "megbizhato-token-" } } });
 });
+
+test("P2-9: az adatbázisban nincs nyers IP-cím a kérésfékező számlálóiban", async ({ playwright, baseURL }) => {
+  const anon = await playwright.request.newContext({ baseURL, extraHTTPHeaders: { "x-forwarded-for": "192.0.2.123" } });
+  await anon.post("/api/ajanlat", { data: { ...base, name: "Ip Teszt", phone: "+36201112233", email: "", message: "", draftToken: "sec-p29-token-0123456789" } });
+  const keys = (await db.rateLimitBucket.findMany({ select: { key: true } })).map((b) => b.key);
+  expect(keys.length).toBeGreaterThan(0);
+  expect(keys.filter((k) => k.includes("192.0.2") || k.includes("127.0.0.1") || k.includes("198.51.100"))).toEqual([]);
+  expect(keys.some((k) => k.startsWith("quote-submit:") && k.length === "quote-submit:".length + 32)).toBe(true);
+});
+
+test("P2-10: az adatkezelési tájékoztató a ténylegesen beállított megőrzési időt mutatja; a sitemap lastmod-ot tartalmaz", async ({ page, request }) => {
+  await page.goto("/adatkezeles");
+  await expect(page.getByText("12 hónap")).toBeVisible();
+  await expect(page.getByText("kitöltendő: megőrzési idő")).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Visszaélések elleni védelem és naplózás" })).toBeVisible();
+  expect(await (await request.get("/sitemap.xml")).text()).toContain("<lastmod>20");
+});

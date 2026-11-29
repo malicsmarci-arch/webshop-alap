@@ -22,7 +22,8 @@ export default function QuotePage() {
           <QuoteWizard />
           <noscript>
             <p className="mt-6 rounded-2xl bg-mist p-5">
-              Az űrlaphoz JavaScript szükséges.{SITE.phone ? ` Telefonon is elér: ${formatPhone(SITE.phone)}.` : ""}
+              Az ajánlatkérő űrlap JavaScript nélkül nem működik. Kérjük, engedélyezze a böngészőjében, majd töltse újra az oldalt.
+              {SITE.phone ? ` Telefonon is elér: ${formatPhone(SITE.phone)}.` : ""}
               {SITE.email ? ` E-mail: ${SITE.email}.` : ""}
             </p>
           </noscript>

@@ -5,7 +5,7 @@ import { SITE } from "@/config/site";
 import { CONSENT_VERSION, contactPreferenceLabel, frequencyLabel, gardenSizeLabel, normalizePhone, serviceLabel, type QuoteInput } from "@/lib/quote";
 import { db } from "./db";
 import { renderMail, sendMail } from "./email";
-import { siteUrl } from "./env";
+import { retentionMonths, siteUrl } from "./env";
 import { deleteStoredImage } from "./images";
 import { log } from "./log";
 import { objectStore } from "./storage";
@@ -208,4 +208,24 @@ export async function deleteQuote(id: string): Promise<void> {
   for (const p of q.photos) await deleteStoredImage(p);
   await db.quoteRequest.delete({ where: { id } });
   log.info("ajánlatkérés törölve", { reference: q.reference });
+}
+
+/** A megőrzési idő vége egy adott beérkezési dátumhoz (naptári hónapokban számolva). */
+export function retentionCutoff(months: number, now = new Date()): Date {
+  const d = new Date(now);
+  d.setMonth(d.getMonth() - months);
+  return d;
+}
+
+/**
+ * A megőrzési időn túli ajánlatkérések törlése a fotóikkal együtt (QUOTE_RETENTION_MONTHS).
+ * A „Megrendelte” állapotú kérések megmaradnak: ott szerződés jött létre, a megőrzésre más szabály vonatkozik –
+ * ezeket az adminból kell kézzel törölni, amikor már nincs rájuk szükség.
+ */
+export async function purgeExpiredQuotes(now = new Date()): Promise<number> {
+  const months = retentionMonths();
+  if (months === null) return 0;
+  const expired = await db.quoteRequest.findMany({ where: { createdAt: { lt: retentionCutoff(months, now) }, status: { not: "WON" } }, select: { id: true }, take: 50 });
+  for (const q of expired) await deleteQuote(q.id);
+  return expired.length;
 }

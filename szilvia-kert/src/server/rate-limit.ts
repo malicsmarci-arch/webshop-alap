@@ -1,4 +1,5 @@
 import "server-only";
+import { createHmac } from "node:crypto";
 import { headers } from "next/headers";
 import { isCloudflareIp } from "./cloudflare-ips";
 import { db } from "./db";
@@ -31,8 +32,17 @@ export const RATE_RULES = {
 
 export const GLOBAL_SUBJECT = "*";
 
+/**
+ * A számláló kulcsa. Az alany (jellemzően IP-cím) NEM kerül nyersen az adatbázisba: kulcsolt kivonatát tároljuk,
+ * amelyből az IP-cím nem állítható vissza, a számláláshoz mégis elég. A lejárt sorokat a karbantartás törli.
+ */
+export function bucketKey(rule: RateRule, subject: string, secret = process.env.SESSION_SECRET || "dev-only-rate-limit"): string {
+  const id = subject === GLOBAL_SUBJECT ? subject : createHmac("sha256", secret).update(subject).digest("hex").slice(0, 32);
+  return `${rule.name}:${id}`;
+}
+
 export async function hit(rule: RateRule, subject: string, now = new Date()): Promise<{ ok: boolean; retryAfterSec: number }> {
-  const key = `${rule.name}:${subject}`.slice(0, 200);
+  const key = bucketKey(rule, subject);
   const windowMs = rule.windowSec * 1000;
   const end = new Date(now.getTime() + windowMs);
   try {
@@ -55,7 +65,7 @@ export async function hit(rule: RateRule, subject: string, now = new Date()): Pr
 
 export async function peek(rule: RateRule, subject: string, now = new Date()): Promise<boolean> {
   try {
-    const b = await db.rateLimitBucket.findUnique({ where: { key: `${rule.name}:${subject}`.slice(0, 200) } });
+    const b = await db.rateLimitBucket.findUnique({ where: { key: bucketKey(rule, subject) } });
     return !b || b.expiresAt <= now || b.count < rule.limit;
   } catch {
     return true;

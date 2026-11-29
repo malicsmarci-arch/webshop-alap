@@ -10,7 +10,13 @@ Az adatok a `src/config/site.ts` fájlba kerülnek. Az adatkezelési tájékozta
   alapértéke `/data/uploads`), vagy S3-kompatibilis privát tároló (`STORAGE_DRIVER=s3`).
 - **E-mail:** Brevo-fiók hitelesített feladó domainnel → `EMAIL_PROVIDER=brevo`, `BREVO_API_KEY`, `EMAIL_FROM`,
   `NOTIFY_EMAIL` (ide érkeznek az értesítések a fotókkal). E nélkül a kérések csak az `/admin` felületen látszanak.
-- **Titkok:** `SESSION_SECRET` (`openssl rand -hex 32`), `ADMIN_PASSWORD` (min. 12 karakter).
+- **Titkok:** `SESSION_SECRET` (`openssl rand -hex 32`) és az admin jelszó. Ajánlott a kivonatolt forma:
+  `pnpm admin:hash` bekéri a jelszót, és kiírja a beállítandó `ADMIN_PASSWORD_HASH` értéket – így a környezeti
+  változókhoz hozzáférő sem látja a jelszót. (A nyílt `ADMIN_PASSWORD`, min. 12 karakter, továbbra is működik.)
+- **Megőrzési idő:** `QUOTE_RETENTION_MONTHS` (pl. `12`). Ennyi hónap után az ajánlatkérés a fotókkal együtt
+  automatikusan törlődik, kivéve a „Megrendelte” állapotúakat. **Az értéket Szilvia (az adatkezelő) határozza meg**;
+  amíg nincs beállítva, nincs automatikus törlés, az adatkezelési tájékoztatóban pedig hiányjelzés áll a helyén.
+  A tájékoztató mindig a ténylegesen beállított értéket mutatja.
 - **Proxy az alkalmazás előtt – kötelező.** A konténert közvetlenül az internetre kitenni tilos: a látogató IP-címét
   (kérésfékezés, belépési próbálkozás-korlát) a proxy által hozzáfűzött `X-Forwarded-For` adja. Egy proxy esetén
   (Railway, nginx) nincs teendő; CDN + platform-proxy esetén `TRUSTED_PROXY_HOPS=2`, Cloudflare mögött

@@ -42,6 +42,16 @@ function newToken(): string {
   return typeof crypto.randomUUID === "function" ? crypto.randomUUID() : Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
+/** Honnan érkezett a látogató az űrlapra – csak a SAJÁT oldalunk útvonalát rögzítjük, külső oldal címét nem. */
+function sameOriginReferrerPath(): string | null {
+  try {
+    const ref = new URL(document.referrer);
+    return ref.origin === location.origin ? ref.pathname : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Újratöltés után: a kitöltéshez tartozó fotók listája és előnézetei a szerverről. Hiba esetén üres lista – az űrlap enélkül is működik. */
 async function restorePhotos(draftToken: string): Promise<PhotoItem[]> {
   try {
@@ -202,7 +212,7 @@ export function QuoteWizard() {
   const submit = async () => {
     if (sending) return;
     if (!validateStep(2)) return;
-    const body = { ...payload(), draftToken, sourcePath: document.referrer ? new URL(document.referrer).pathname : location.pathname, hp: form.hp, elapsedMs: Date.now() - openedAt.current };
+    const body = { ...payload(), draftToken, sourcePath: sameOriginReferrerPath() ?? location.pathname, hp: form.hp, elapsedMs: Date.now() - openedAt.current };
     const check = quoteSchema.safeParse(body);
     if (!check.success) {
       showErrors(fieldErrors(check.error));

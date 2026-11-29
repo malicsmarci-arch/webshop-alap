@@ -73,6 +73,12 @@ használaton kívüli kereskedelmi kód.
 - **A visszaigazoló levél csak rögzített szöveget tartalmaz** (se név, se település, se leírás), mert bármely megadott
   címre kimegy – szabad szöveggel a weboldal nevében lehetne másoknak üzenni.
 
+- **Adattakarékosság:** a kérésfékező nem nyers IP-címet, hanem kulcsolt kivonatot tárol; az ajánlatkérések a
+  beállított megőrzési idő után maguktól törlődnek; az űrlap csak a saját oldalunkon belüli előző útvonalat rögzíti.
+- **Nincs nonce-alapú CSP.** A `script-src 'unsafe-inline'` megmaradt: a nonce minden oldal dinamikus renderelését
+  kényszerítené, ami feladná a statikus kiszolgálás sebességét. Az oldalon nincs felhasználótól származó, HTML-ként
+  megjelenített tartalom, a többi direktíva szigorú – ezt az árat nem éri meg megfizetni.
+
 ## 5. Tudatos egyszerűsítések
 
 - Az admin egyetlen jelszóval védett (aláírt, 12 órás süti, próbálkozás-korlát). Több felhasználó vagy kétlépcsős

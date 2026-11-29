@@ -5,20 +5,41 @@ import { CONSENT_KEY, track } from "@/lib/track";
 
 const GA_ID = process.env.NEXT_PUBLIC_GA4_ID;
 
+/** Eseménynév, amellyel bárhonnan újra megnyitható a hozzájárulás-kérő (pl. az adatkezelési oldalról). */
+export const CONSENT_REOPEN_EVENT = "kert:meres-beallitas";
+
+function gtag(...args: unknown[]) {
+  window.dataLayer = window.dataLayer ?? [];
+  // a gtag.js az `arguments` objektumot várja a dataLayerben, nem tömböt
+  // eslint-disable-next-line prefer-rest-params
+  window.dataLayer.push(arguments.length ? arguments : args);
+}
+
+/**
+ * A GA4 betöltése – KIZÁRÓLAG elfogadott hozzájárulás után hívjuk. Consent Mode v2: a hirdetési célú
+ * tárolás és jelek mindig tiltva maradnak, csak a látogatottságmérés (analytics_storage) engedélyezett.
+ */
 function loadGa(id: string) {
   if (document.getElementById("ga4")) return;
-  window.dataLayer = window.dataLayer ?? [];
-  window.gtag = function gtag() {
-    // eslint-disable-next-line prefer-rest-params
-    window.dataLayer!.push(arguments);
-  };
-  window.gtag("js", new Date());
-  window.gtag("config", id, { anonymize_ip: true });
+  window.gtag = gtag;
+  gtag("consent", "default", { ad_storage: "denied", ad_user_data: "denied", ad_personalization: "denied", analytics_storage: "granted" });
+  gtag("js", new Date());
+  gtag("config", id);
   const s = document.createElement("script");
   s.id = "ga4";
   s.async = true;
   s.src = `https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(id)}`;
   document.head.appendChild(s);
+}
+
+/** Visszavonás: jelezzük a GA-nak, töröljük a GA-sütiket, és újratöltéssel a szkript is eltűnik. */
+function revokeGa() {
+  if (typeof window.gtag === "function") window.gtag("consent", "update", { analytics_storage: "denied" });
+  for (const c of document.cookie.split(";")) {
+    const name = c.split("=")[0].trim();
+    if (!name.startsWith("_ga")) continue;
+    for (const domain of ["", `; domain=${location.hostname}`, `; domain=.${location.hostname.split(".").slice(-2).join(".")}`]) document.cookie = `${name}=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/${domain}`;
+  }
 }
 
 /**
@@ -53,6 +74,10 @@ export function Analytics() {
     }
     if (stored === "igen") loadGa(GA_ID);
     else if (stored !== "nem") setAsk(true);
+    // a döntés bármikor megváltoztatható: az adatkezelési oldal gombja újra megnyitja a kérdést
+    const reopen = () => setAsk(true);
+    window.addEventListener(CONSENT_REOPEN_EVENT, reopen);
+    return () => window.removeEventListener(CONSENT_REOPEN_EVENT, reopen);
   }, []);
 
   if (!GA_ID || !ask) return null;
@@ -63,6 +88,12 @@ export function Analytics() {
       /* privát mód */
     }
     if (yes) loadGa(GA_ID);
+    else if (document.getElementById("ga4")) {
+      // korábban elfogadta, most visszavonja
+      revokeGa();
+      location.reload();
+      return;
+    }
     setAsk(false);
   };
   return (

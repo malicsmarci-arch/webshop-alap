@@ -50,6 +50,7 @@ Ezután: http://localhost:3000 – az ajánlatkérések postafiókja: http://loc
 | `pnpm check` | típusellenőrzés + lint + unit tesztek |
 | `pnpm test:e2e` | böngészős tesztek **éles builden** (asztali, tablet, mobil): oldalak, SEO, űrlap, fotófeltöltés, admin, biztonság, akadálymentesség |
 | `pnpm content:check` | mi hiányzik még az üzleti adatokból az élesítéshez |
+| `pnpm admin:hash` | admin jelszó kivonatolása az `ADMIN_PASSWORD_HASH` változóhoz |
 
 ## Felépítés
 

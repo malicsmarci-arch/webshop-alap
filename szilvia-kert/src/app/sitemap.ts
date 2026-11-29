@@ -5,7 +5,9 @@ import { siteUrl } from "@/server/env";
 
 export default function sitemap(): MetadataRoute.Sitemap {
   const base = siteUrl();
-  const page = (path: string, priority: number, changeFrequency: "weekly" | "monthly" | "yearly" = "monthly") => ({ url: `${base}${path}`, changeFrequency, priority });
+  // lastmod: a build ideje – a tartalom a kóddal együtt változik, így ez a legutóbbi módosítás valós felső becslése
+  const lastModified = process.env.BUILD_TIME ? new Date(process.env.BUILD_TIME) : new Date();
+  const page = (path: string, priority: number, changeFrequency: "weekly" | "monthly" | "yearly" = "monthly") => ({ url: `${base}${path}`, lastModified, changeFrequency, priority });
   return [
     page("/", 1, "weekly"),
     page("/szolgaltatasok", 0.9),

@@ -1,11 +1,16 @@
 import type { Metadata } from "next";
+import { ConsentSettings } from "@/components/consent-settings";
 import { Missing } from "@/components/missing";
 import { PageHeader } from "@/components/page-header";
 import { SITE } from "@/config/site";
 import { CONSENT_VERSION } from "@/lib/quote";
 import { pageMeta } from "@/lib/seo";
+import { retentionMonths } from "@/server/env";
 
 export const metadata: Metadata = pageMeta({ title: "Adatkezelési tájékoztató", description: "Tájékoztató az ajánlatkérés során megadott személyes adatok és feltöltött fotók kezeléséről.", path: "/adatkezeles", noindex: true });
+
+// futásidőben készül, hogy a megőrzési idő mindig a ténylegesen beállított értéket mutassa
+export const dynamic = "force-dynamic";
 
 /**
  * TERVEZET. A szöveg azt írja le, amit a weboldal technikailag ténylegesen tesz.
@@ -14,6 +19,7 @@ export const metadata: Metadata = pageMeta({ title: "Adatkezelési tájékoztat�
 export default function PrivacyPage() {
   const L = SITE.legal;
   const ga = Boolean(process.env.NEXT_PUBLIC_GA4_ID);
+  const months = retentionMonths();
   return (
     <>
       <PageHeader crumbs={[{ name: "Adatkezelési tájékoztató", path: "/adatkezeles" }]} title="Adatkezelési tájékoztató" lead="Röviden: csak azt kérem el, ami az ajánlatadáshoz kell, csak erre használom, és kérésére törlöm." />
@@ -40,8 +46,9 @@ export default function PrivacyPage() {
 
           <h2>Meddig őrzöm meg?</h2>
           <p>
-            Az ajánlatkérés adatait és fotóit <Missing what="megőrzési idő, pl. az ajánlatadástól számított 12 hónap" /> után törlöm, kivéve, ha megrendelés jön létre: ekkor a számviteli szabályok szerinti ideig őrzöm meg a szükséges adatokat.
+            Az ajánlatkérés adatait és fotóit a beérkezéstől számított {months ? <strong>{months} hónap</strong> : <Missing what="megőrzési idő (QUOTE_RETENTION_MONTHS)" />} elteltével a rendszer automatikusan törli. Kivétel, ha megrendelés jön létre: ekkor a szerződéshez és a számviteli kötelezettségekhez szükséges adatokat az előírt ideig őrzöm meg.
           </p>
+          <p>Az ajánlatkérésről e-mail-értesítést kapok, amely a megadott adatokat és a fotókat is tartalmazza. Ezeket a leveleket a postafiókomból a fenti megőrzési idő letelte után szintén törlöm.</p>
 
           <h2>Kik férnek hozzá?</h2>
           <ul>
@@ -52,7 +59,15 @@ export default function PrivacyPage() {
 
           <h2>Sütik és látogatottságmérés</h2>
           <p>A weboldal a működéséhez nem használ sütit, és nem tölt be külső betűtípust vagy térképet. Azt, hogy hányan kattintottak például az ajánlatkérés gombra, az oldal saját, névtelen számlálója rögzíti: ez nem tárol sütit, IP-címet vagy bármilyen, Önhöz köthető azonosítót.</p>
-          {ga ? <p>Ezen felül – kizárólag az Ön kifejezett hozzájárulásával – Google Analytics méri a látogatottságot. A hozzájárulását a böngésző tárolt adatainak törlésével bármikor visszavonhatja.</p> : null}
+          {ga ? (
+            <>
+              <p>Ezen felül – kizárólag az Ön kifejezett hozzájárulásával – Google Analytics méri a látogatottságot (szolgáltató: Google Ireland Limited). Hirdetési célú adatgyűjtés nem történik. A hozzájárulását bármikor módosíthatja vagy visszavonhatja:</p>
+              <p><ConsentSettings /></p>
+            </>
+          ) : null}
+
+          <h2>Visszaélések elleni védelem és naplózás</h2>
+          <p>Az űrlap és a belépés túlterhelés és visszaélés elleni védelméhez a rendszer rövid ideig (legfeljebb egy óráig) számolja az egy címről érkező kéréseket. Ehhez nem az IP-címet, hanem annak visszafejthetetlen kivonatát tárolja, amelyet az időablak lejárta után töröl. A tárhely a szokásos üzemeltetési naplóiban az IP-címet is rögzítheti; ennek jogalapja a weboldal biztonságos működtetéséhez fűződő jogos érdek (GDPR 6. cikk (1) bekezdés f) pont).</p>
 
           <h2>Az Ön jogai</h2>
           <p>Bármikor kérheti, hogy tájékoztassam az Önről kezelt adatokról, helyesbítsem vagy töröljem őket, és a hozzájárulását is visszavonhatja – elég egy üzenet a fenti elérhetőségek egyikére. Panaszával a Nemzeti Adatvédelmi és Információszabadság Hatósághoz fordulhat (1055 Budapest, Falk Miksa utca 9–11., naih.hu).</p>
