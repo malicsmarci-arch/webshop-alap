@@ -69,10 +69,18 @@ test("404, átirányítás, robots, sitemap, biztonsági fejlécek", async ({ pa
   expect(redirect.status()).toBe(308);
   expect(redirect.headers().location).toBe("/ajanlatkeres");
 
-  // indexelés alapból tiltva (élesítéskor PUBLIC_INDEXING=true)
-  expect(await (await request.get("/robots.txt")).text()).toContain("Disallow: /");
+  // Indexelés alapból tiltva (élesítéskor PUBLIC_INDEXING=true). A tiltás a noindex fejléc ÉS meta-címke;
+  // a robots.txt szándékosan NEM tiltja a bejárást, különben a robot nem látná a noindex jelzést.
+  const robots = await (await request.get("/robots.txt")).text();
+  expect(robots).not.toMatch(/^Disallow: \/$/m);
+  expect(robots).toContain("Disallow: /admin");
+  expect(robots).not.toContain("Sitemap:");
   const home = await request.get("/");
   expect(home.headers()["x-robots-tag"]).toContain("noindex");
+  for (const path of ["/", "/szolgaltatasok/funyiras-gyepapolas", "/rolam", "/ajanlatkeres", "/adatkezeles"]) {
+    await page.goto(path);
+    expect(await page.locator('meta[name="robots"]').getAttribute("content"), `${path}: noindex meta`).toContain("noindex");
+  }
   expect(home.headers()["content-security-policy"]).toContain("default-src 'self'");
   expect(home.headers()["x-content-type-options"]).toBe("nosniff");
 

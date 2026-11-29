@@ -1,11 +1,12 @@
 import Link from "next/link";
+import { after } from "next/server";
 import type { QuoteStatus } from "@prisma/client";
 import { dateTime, STATUS_LABEL, STATUS_STYLE } from "@/components/admin/labels";
 import { serviceLabel } from "@/lib/quote";
 import { requireAdmin } from "@/server/admin-auth";
 import { db } from "@/server/db";
 import { configIssues } from "@/server/env";
-import { retryFailedNotifications } from "@/server/quotes";
+import { retryFailedNotifications, undeliveredNotificationCount } from "@/server/quotes";
 
 const EVENT_LABEL: Record<string, string> = {
   quote_cta_click: "Kattintás ajánlatkérő gombra",
@@ -23,9 +24,11 @@ export default async function AdminInbox({ searchParams }: { searchParams: Promi
   await requireAdmin();
   const filter = (await searchParams).allapot as QuoteStatus | undefined;
   const where = filter && filter in STATUS_LABEL ? { status: filter } : { status: { not: "SPAM" as QuoteStatus } };
-  await retryFailedNotifications().catch(() => undefined);
+  // az elakadt levelek újraküldése a válasz UTÁN fut: egy lassú e-mail-szolgáltató nem lassíthatja a listát
+  after(() => retryFailedNotifications().catch(() => undefined));
   const since = new Date(Date.now() - 30 * 24 * 3600 * 1000);
-  const [quotes, counts, events] = await Promise.all([
+  const [undelivered, quotes, counts, events] = await Promise.all([
+    undeliveredNotificationCount(),
     db.quoteRequest.findMany({ where, orderBy: { createdAt: "desc" }, take: 200, include: { _count: { select: { photos: true } } } }),
     db.quoteRequest.groupBy({ by: ["status"], _count: true }),
     db.siteEvent.groupBy({ by: ["name"], where: { createdAt: { gte: since } }, _count: true }),
@@ -43,6 +46,13 @@ export default async function AdminInbox({ searchParams }: { searchParams: Promi
               <li key={i}>{i}</li>
             ))}
           </ul>
+        </div>
+      )}
+
+      {undelivered > 0 && (
+        <div role="alert" className="mb-6 rounded-2xl bg-danger/10 p-5 text-[0.9375rem] text-danger">
+          <p className="font-semibold">{undelivered} ajánlatkérésről nem ment ki e-mail-értesítés.</p>
+          <p className="mt-1">A kérések itt megvannak, a rendszer pedig újrapróbálkozik. Ha a hiba tartós, ellenőrizze az e-mail-szolgáltató beállításait.</p>
         </div>
       )}
 

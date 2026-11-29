@@ -10,7 +10,8 @@ export function pageMeta(opts: { title: string; description: string; path: strin
     title: opts.absoluteTitle ? { absolute: opts.title } : opts.title,
     description: opts.description,
     alternates: { canonical: opts.path },
-    robots: opts.noindex ? { index: false, follow: false } : undefined,
+    // FONTOS: `robots: undefined` felülírná a gyökér-layout beállítását – a kulcs csak akkor szerepelhet, ha tiltunk.
+    ...(opts.noindex ? { robots: { index: false, follow: false } } : {}),
     openGraph: { title: opts.title, description: opts.description, url: opts.path, type: "website", locale: "hu_HU", siteName: SITE.name },
     twitter: { card: "summary_large_image", title: opts.title, description: opts.description },
   };

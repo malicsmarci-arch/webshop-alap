@@ -32,3 +32,20 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: p.status >= 500 ? "A feltöltés most nem sikerült. Próbálja újra." : p.error, code: p.code }, { status: p.status });
   }
 }
+
+/**
+ * A folyamatban lévő kitöltés (draftToken) még el nem küldött fotóinak listája – az oldal újratöltése után
+ * ebből állítja vissza az űrlap a csatolt képeket. A token a fejlécben utazik, nem a címben (nem kerül naplóba).
+ */
+export async function GET(req: Request) {
+  try {
+    await enforce(RATE_RULES.photoRead);
+    const draftToken = req.headers.get("x-draft-token") ?? "";
+    if (!TOKEN.test(draftToken)) throw new UserError("Hibás kérés.", "bad_request");
+    const photos = await db.quotePhoto.findMany({ where: { draftToken, quoteId: null }, orderBy: { createdAt: "asc" }, take: PHOTO_RULES.maxCount, select: { id: true, originalName: true } });
+    return NextResponse.json({ photos: photos.map((p) => ({ id: p.id, name: p.originalName ?? "fotó" })) }, { headers: { "Cache-Control": "no-store" } });
+  } catch (e) {
+    const p = publicError(e);
+    return NextResponse.json({ error: p.error, code: p.code }, { status: p.status });
+  }
+}

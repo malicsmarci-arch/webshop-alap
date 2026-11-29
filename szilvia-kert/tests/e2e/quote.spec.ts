@@ -139,14 +139,59 @@ test("teljes ajánlatkérés fotókkal: feltöltés, előnézet, eltávolítás,
   expect((await page.request.get(`/api/admin/foto/${saved.photos[0].id}`)).status()).toBe(404);
 });
 
-test("a félbehagyott kitöltés megmarad az oldal újratöltése után", async ({ page }) => {
+test("újratöltés után ugyanott folytatható: megmarad a lépés, a szöveg és a feltöltött fotók is", async ({ page }) => {
   await stepOne(page);
   await pick(page, "Gyenesdiás");
   await page.getByLabel(/Mit kellene elvégezni/).fill("Megmaradó szöveg");
+  await page.locator("#fotok").setInputFiles(["tests/fixtures/kert-nagy.jpg", "tests/fixtures/kert-kicsi.png"]);
+  const list = page.getByRole("list", { name: "Csatolt fotók" });
+  await expect(list.locator("img")).toHaveCount(2);
+  await expect(list.getByRole("progressbar")).toHaveCount(0, { timeout: 30_000 });
+  await expect(list.getByText("Nem sikerült")).toHaveCount(0); // mindkét feltöltés sikeres volt
+
+  const failed: string[] = [];
+  page.on("response", (r) => void (r.url().includes("/api/ajanlat/foto") && r.status() >= 400 && failed.push(`${r.status()} ${r.request().method()} ${r.url()}`)));
   await page.reload();
-  await expect(page.getByRole("checkbox", { name: "Fűnyírás, gyepápolás" })).toBeChecked();
-  await page.getByRole("button", { name: "Tovább", exact: true }).click();
+  // ugyanazon a lépésen, ugyanazokkal az adatokkal és fotókkal
+  await expect(page.getByRole("heading", { name: "Meséljen a kertről" })).toBeVisible();
   await expect(page.getByLabel(/Mit kellene elvégezni/)).toHaveValue("Megmaradó szöveg");
+  await expect(page.getByRole("radio", { name: "Gyenesdiás" })).toBeChecked();
+  await expect(list.locator("li")).toHaveCount(2);
+  await expect(list.locator("img"), `sikertelen fotókérések: ${failed.join(", ")}`).toHaveCount(2);
+  expect(await list.locator("img").first().evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+
+  // a visszaállított fotó eltávolítható, és a keret felszabadul
+  await page.getByRole("button", { name: /1\. fotó eltávolítása/ }).click();
+  await expect(list.locator("img")).toHaveCount(1);
+
+  // a megmaradt fotó a beküldött kéréshez kerül
+  await page.getByRole("button", { name: "Tovább", exact: true }).click();
+  const name = `Reload Réka ${test.info().project.name}`;
+  await page.getByLabel("Név").fill(name);
+  await page.getByLabel("Telefonszám").fill("06 30 555 1234");
+  await page.getByRole("checkbox", { name: /Hozzájárulok/ }).check();
+  await page.getByRole("button", { name: "Ajánlatkérés elküldése" }).click();
+  await expect(page.getByRole("heading", { name: "Megkaptam, köszönöm!" })).toBeVisible();
+  const saved = await db.quoteRequest.findFirstOrThrow({ where: { name }, include: { photos: true } });
+  expect(saved.photos).toHaveLength(1);
+  // elküldés után a fotó a kitöltés azonosítójával már nem érhető el (csak az adminból)
+  const after = await page.request.get(`/api/ajanlat/foto/${saved.photos[0].id}`, { headers: { "x-draft-token": saved.photos[0].draftToken } });
+  expect(after.status()).toBe(404);
+});
+
+test("a kitöltés fotói idegen azonosítóval nem listázhatók és nem tölthetők le", async ({ playwright, baseURL }) => {
+  const request = await playwright.request.newContext({ baseURL, extraHTTPHeaders: { "x-forwarded-for": `198.51.100.${test.info().project.name === "mobile" ? 41 : 40}` } });
+  const png = await sharp({ create: { width: 60, height: 60, channels: 3, background: "#2a6" } }).png().toBuffer();
+  const token = `sajat-token-${test.info().project.name}-0123456789`;
+  const { id } = await (await request.post("/api/ajanlat/foto", { multipart: { draftToken: token, file: { name: "a.png", mimeType: "image/png", buffer: png } } })).json();
+  const own = await request.get("/api/ajanlat/foto", { headers: { "x-draft-token": token } });
+  expect((await own.json()).photos.map((p: { id: string }) => p.id)).toEqual([id]);
+  expect((await request.get(`/api/ajanlat/foto/${id}`, { headers: { "x-draft-token": token } })).headers()["content-type"]).toBe("image/jpeg");
+  // idegen vagy hiányzó azonosító
+  expect((await (await request.get("/api/ajanlat/foto", { headers: { "x-draft-token": "idegen-token-0123456789ab" } })).json()).photos).toEqual([]);
+  expect((await request.get(`/api/ajanlat/foto/${id}`, { headers: { "x-draft-token": "idegen-token-0123456789ab" } })).status()).toBe(404);
+  expect((await request.get(`/api/ajanlat/foto/${id}`)).status()).toBe(404);
+  expect((await request.get("/api/ajanlat/foto")).status()).toBe(400);
 });
 
 test("az API a kliens megkerülésével sem fogad el hibás adatot vagy álcázott fájlt", async ({ playwright, baseURL }) => {

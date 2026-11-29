@@ -19,6 +19,7 @@ export interface RateRule {
 export const RATE_RULES = {
   quoteSubmit: { name: "quote-submit", limit: 6, windowSec: 60 * 60 },
   photoUpload: { name: "photo-upload", limit: 40, windowSec: 10 * 60 },
+  photoRead: { name: "photo-read", limit: 120, windowSec: 60 },
   event: { name: "event", limit: 300, windowSec: 60 },
   adminLoginFail: { name: "admin-login-fail", limit: 8, windowSec: 15 * 60 },
   // IP-től FÜGGETLEN felső korlátok. A kliens-IP a proxy-beállítástól függ és hamisítható lehet,

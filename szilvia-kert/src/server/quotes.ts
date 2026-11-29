@@ -69,8 +69,27 @@ function quoteRows(q: QuoteWithPhotos): [string, string][] {
 }
 
 const MAX_ATTACH_BYTES = 8 * 1024 * 1024;
+export const MAX_MAIL_ATTEMPTS = 8;
 
-/** Értesítés Szilviának (a fotókkal csatolmányként) és visszaigazolás az érdeklődőnek. Hiba esetén később újrapróbálható. */
+/**
+ * Mennyit várunk a következő próbálkozásig: 1, 2, 4, 8 … perc, legfeljebb 6 óra.
+ * Nyolc kísérlettel ez nagyjából fél napot fed le – egy átmeneti szolgáltatói hiba ennyi idő alatt elmúlik.
+ */
+export function retryDelayMs(attempts: number): number {
+  return Math.min(6 * 60, 2 ** Math.max(0, attempts - 1)) * 60_000;
+}
+
+/** Esedékes-e az újrapróbálás (tiszta függvény, teszttel). */
+export function retryDue(attempts: number, lastAttemptAt: Date | null, now = new Date()): boolean {
+  if (attempts >= MAX_MAIL_ATTEMPTS) return false;
+  if (!lastAttemptAt) return true;
+  return now.getTime() - lastAttemptAt.getTime() >= retryDelayMs(attempts);
+}
+
+/**
+ * Értesítés Szilviának (a fotókkal csatolmányként) és visszaigazolás az érdeklődőnek.
+ * A kérés ekkor már el van mentve; a levél sikertelensége csak az állapotot jelöli, később újrapróbáljuk.
+ */
 export async function sendQuoteMails(q: QuoteWithPhotos): Promise<void> {
   const notifyTo = process.env.NOTIFY_EMAIL?.trim();
   if (q.notifyStatus === "PENDING" || q.notifyStatus === "FAILED") {
@@ -87,14 +106,14 @@ export async function sendQuoteMails(q: QuoteWithPhotos): Promise<void> {
         }
         const { html, text } = renderMail({ heading: `Új ajánlatkérés: ${q.name}, ${q.settlement}`, rows: quoteRows(q), cta: { label: "Megnyitás a postafiókban", url: `${siteUrl()}/admin/ajanlat/${q.id}` } });
         const r = await sendMail({ to: notifyTo, subject: `Új ajánlatkérés – ${q.name} (${q.settlement})`, html, text, replyTo: q.email ?? undefined, attachments, idempotencyKey: `notify-${q.id}` });
-        await db.quoteRequest.update({ where: { id: q.id }, data: { notifyStatus: r === "sent" ? "SENT" : "SKIPPED", notifyAttempts: { increment: 1 } } });
+        await db.quoteRequest.update({ where: { id: q.id }, data: { notifyStatus: r === "sent" ? "SENT" : "SKIPPED", notifyAttempts: { increment: 1 }, mailLastAttemptAt: new Date() } });
       }
     } catch (e) {
-      log.error("értesítő e-mail sikertelen", { reference: q.reference, error: e });
-      await db.quoteRequest.update({ where: { id: q.id }, data: { notifyStatus: "FAILED", notifyAttempts: { increment: 1 } } }).catch(() => undefined);
+      log.error("értesítő e-mail sikertelen", { reference: q.reference, attempt: q.notifyAttempts + 1, error: e });
+      await db.quoteRequest.update({ where: { id: q.id }, data: { notifyStatus: "FAILED", notifyAttempts: { increment: 1 }, mailLastAttemptAt: new Date() } }).catch(() => undefined);
     }
   }
-  if (q.email && q.customerMail === "PENDING") {
+  if (q.email && (q.customerMail === "PENDING" || q.customerMail === "FAILED")) {
     try {
       const { html, text } = renderMail({
         heading: "Megkaptam az ajánlatkérését",
@@ -107,18 +126,48 @@ export async function sendQuoteMails(q: QuoteWithPhotos): Promise<void> {
         ],
       });
       const r = await sendMail({ to: q.email, subject: "Megkaptam az ajánlatkérését", html, text, replyTo: notifyTo, idempotencyKey: `customer-${q.id}` });
-      await db.quoteRequest.update({ where: { id: q.id }, data: { customerMail: r === "sent" ? "SENT" : "SKIPPED" } });
+      await db.quoteRequest.update({ where: { id: q.id }, data: { customerMail: r === "sent" ? "SENT" : "SKIPPED", customerAttempts: { increment: 1 }, mailLastAttemptAt: new Date() } });
     } catch (e) {
       log.error("visszaigazoló e-mail sikertelen", { reference: q.reference, error: e });
-      await db.quoteRequest.update({ where: { id: q.id }, data: { customerMail: "FAILED" } }).catch(() => undefined);
+      await db.quoteRequest.update({ where: { id: q.id }, data: { customerMail: "FAILED", customerAttempts: { increment: 1 }, mailLastAttemptAt: new Date() } }).catch(() => undefined);
     }
   }
 }
 
-/** A korábban sikertelen értesítések újraküldése (legfeljebb 5 próbálkozás kérésenként). */
-export async function retryFailedNotifications(): Promise<void> {
-  const failed = await db.quoteRequest.findMany({ where: { notifyStatus: "FAILED", notifyAttempts: { lt: 5 } }, include: { photos: true }, take: 5 });
-  for (const q of failed) await sendQuoteMails(q);
+/**
+ * Az elakadt levelek újraküldése növekvő várakozással.
+ *  - FAILED: a korábbi kísérlet hibára futott;
+ *  - PENDING, de több mint 5 perce: a küldés el sem indult (pl. a szerver közben újraindult).
+ * Az értesítés és az ügyfélnek szóló visszaigazolás egyaránt újrapróbálkozik. Új beküldéskor és az admin megnyitásakor fut.
+ */
+export async function retryFailedNotifications(now = new Date()): Promise<number> {
+  const stuck = new Date(now.getTime() - 5 * 60_000);
+  const candidates = await db.quoteRequest.findMany({
+    where: {
+      status: { not: "SPAM" },
+      OR: [
+        { notifyStatus: "FAILED", notifyAttempts: { lt: MAX_MAIL_ATTEMPTS } },
+        { notifyStatus: "PENDING", createdAt: { lt: stuck } },
+        { customerMail: "FAILED", customerAttempts: { lt: MAX_MAIL_ATTEMPTS } },
+        { customerMail: "PENDING", createdAt: { lt: stuck } },
+      ],
+    },
+    include: { photos: { orderBy: { createdAt: "asc" } } },
+    orderBy: { createdAt: "asc" },
+    take: 20,
+  });
+  let tried = 0;
+  for (const q of candidates) {
+    if (!retryDue(Math.max(q.notifyAttempts, q.customerAttempts), q.mailLastAttemptAt, now)) continue;
+    await sendQuoteMails(q);
+    tried++;
+  }
+  return tried;
+}
+
+/** Hány kérésről NEM ment ki értesítés (az admin figyelmeztetéséhez). */
+export async function undeliveredNotificationCount(): Promise<number> {
+  return db.quoteRequest.count({ where: { status: { not: "SPAM" }, notifyStatus: "FAILED" } });
 }
 
 /** Félbehagyott kitöltések fotóinak törlése (48 óra után) – nem maradhat gazdátlan személyes adat. */

@@ -45,7 +45,10 @@ model QuoteRequest {
   adminNote         String?
   notifyStatus      MailStatus  @default(PENDING)
   notifyAttempts    Int         @default(0)
+  /// az utolsó küldési kísérlet ideje – ebből számoljuk a következő próbálkozás várakozását
+  mailLastAttemptAt DateTime?
   customerMail      MailStatus  @default(SKIPPED)
+  customerAttempts  Int         @default(0)
   photos            QuotePhoto[]
 
   @@index([status, createdAt])
@@ -68,6 +71,15 @@ model QuotePhoto {
   @@index([draftToken])
   @@index([quoteId])
   @@index([createdAt])
+}
+
+/// Admin munkamenet. A süti aláírt, de csak addig érvényes, amíg ez a sor létezik – kilépéskor törlődik.
+model AdminSession {
+  id        String   @id
+  createdAt DateTime @default(now())
+  expiresAt DateTime
+
+  @@index([expiresAt])
 }
 
 /// Kérésfékezés számlálója (rögzített időablak).

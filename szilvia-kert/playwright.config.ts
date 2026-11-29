@@ -1,7 +1,9 @@
 import { defineConfig, devices } from "@playwright/test";
 
 /**
- * E2E: külön Next szerver a TESZT adatbázison (TEST_DATABASE_URL), külön build-könyvtárral.
+ * E2E: ÉLES BUILD (next build + next start) a TESZT adatbázison (TEST_DATABASE_URL), külön build-könyvtárral.
+ * Szándékosan nem a fejlesztői szerver: a jogosultság, a gyorsítótárazás, a sütik és a kérések kezelése
+ * éles módban eltér – azt teszteljük, ami ténylegesen kikerül.
  * A telefonszám és az e-mail itt TESZTADAT, hogy a hívás- és e-mail-gombok is ellenőrizhetők legyenek.
  */
 const PORT = 3100;
@@ -24,9 +26,9 @@ export default defineConfig({
     { name: "tablet", use: { ...devices["Desktop Chrome"], viewport: { width: 820, height: 1180 } }, testMatch: /mobile\.spec/ },
   ],
   webServer: {
-    command: `pnpm exec next dev -p ${PORT}`,
+    command: `pnpm exec next build && pnpm exec next start -p ${PORT}`,
     url: `http://localhost:${PORT}/api/health`,
-    timeout: 180_000,
+    timeout: 300_000,
     reuseExistingServer: false,
     env: {
       DATABASE_URL: TEST_DB,

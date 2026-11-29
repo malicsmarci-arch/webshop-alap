@@ -7,7 +7,7 @@ export default async function globalSetup() {
   const url = process.env.TEST_DATABASE_URL ?? "postgresql://szilvia:szilvia_dev@localhost:5432/szilvia_kert_test";
   if (!/test/.test(url)) throw new Error("A TEST_DATABASE_URL nevében szerepelnie kell a „test” szónak – éles adatbázist nem ürítünk.");
   execSync("pnpm exec prisma migrate deploy", { env: { ...process.env, DATABASE_URL: url }, stdio: "pipe" });
-  execSync(`pnpm exec prisma db execute --stdin --url "${url}"`, { input: 'TRUNCATE "QuotePhoto", "QuoteRequest", "RateLimitBucket", "SiteEvent" CASCADE;', stdio: ["pipe", "pipe", "pipe"] });
+  execSync(`pnpm exec prisma db execute --stdin --url "${url}"`, { input: 'TRUNCATE "QuotePhoto", "QuoteRequest", "RateLimitBucket", "SiteEvent", "AdminSession" CASCADE;', stdio: ["pipe", "pipe", "pipe"] });
   rmSync("storage/e2e-uploads", { recursive: true, force: true });
   mkdirSync("tests/fixtures", { recursive: true });
   // nagy „telefonos” fotó (a böngészőnek kell kicsinyítenie), egy kisebb, és egy képnek álcázott szövegfájl

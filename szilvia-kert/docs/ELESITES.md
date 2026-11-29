@@ -34,6 +34,9 @@ Railway-n: a szolgáltatás *Root Directory* beállítása `szilvia-kert`, a vá
 Élesítés előtt `PREVIEW_BASIC_AUTH=szilvia:valami-jelszo` – az oldal jelszóval védett, a keresők nem látják.
 
 ## 5. Indexelés bekapcsolása
+Amíg az oldal nem indexelhető, a tiltást a `noindex` fejléc és meta-címke végzi; a `robots.txt` ilyenkor is engedi a
+bejárást (különben a robot nem látná a `noindex` jelzést), de sitemapet nem hirdet.
+
 Ha minden adat a helyén van: `PUBLIC_INDEXING=true` (build-argumentumként **és** futásidejű változóként), a
 `PREVIEW_BASIC_AUTH` törlése, majd:
 1. Google Search Console: domain hitelesítése, `https://…/sitemap.xml` beküldése.
@@ -42,6 +45,10 @@ Ha minden adat a helyén van: `PUBLIC_INDEXING=true` (build-argumentumként **é
 
 ## 6. Üzemeltetés
 - Az `/admin` tetején megjelenik, ha valami nincs beállítva (pl. nincs e-mail-értesítés).
+- **E-mail-hiba:** ha az értesítés nem megy ki, a kérés akkor is megvan az adminban, a rendszer pedig növekvő
+  várakozással (1, 2, 4 … perc, legfeljebb 8 kísérlet) újrapróbálja – új beküldéskor és az admin megnyitásakor.
+  Az admin tetején piros figyelmeztetés jelzi, ha van ki nem ment értesítés.
+- **Kilépés:** a munkamenet a szerveren is megszűnik; egy korábban lemásolt süti kilépés után nem használható.
 - **Kéretlen szűrő:** a robotgyanús beküldéseket a rendszer nem dobja el, hanem „Kéretlen” állapotban menti,
   értesítés nélkül. Időnként érdemes átnézni őket – előfordulhat köztük valódi érdeklődő.
 - Ajánlatkérés törlése (pl. az érintett kérésére): az adott kérés oldalán, a fotókkal együtt törlődik.

@@ -12,14 +12,17 @@ const SECRET = "x".repeat(40);
 describe("admin munkamenet", () => {
   it("érvényes tokent elfogad, lejártat és hamisítottat nem", () => {
     const now = Date.now();
-    const t = createToken(now, SECRET);
-    expect(verifyToken(t, now, SECRET)).toBe(true);
-    expect(verifyToken(t, now + 13 * 3600 * 1000, SECRET)).toBe(false);
-    expect(verifyToken(t, now, "y".repeat(40))).toBe(false);
-    const [exp, mac] = t.split(".");
-    expect(verifyToken(`${Number(exp) + 9999}.${mac}`, now, SECRET)).toBe(false);
-    expect(verifyToken(undefined, now, SECRET)).toBe(false);
-    expect(verifyToken(t, now, "short")).toBe(false);
+    const id = "a".repeat(32);
+    const t = createToken(id, now, SECRET);
+    expect(verifyToken(t, now, SECRET)).toBe(id);
+    expect(verifyToken(t, now + 13 * 3600 * 1000, SECRET)).toBeNull();
+    expect(verifyToken(t, now, "y".repeat(40))).toBeNull();
+    const [, exp, mac] = t.split(".");
+    expect(verifyToken(`${id}.${Number(exp) + 9999}.${mac}`, now, SECRET)).toBeNull(); // meghosszabbított lejárat
+    expect(verifyToken(`${"b".repeat(32)}.${exp}.${mac}`, now, SECRET)).toBeNull(); // más munkamenet azonosítója
+    expect(verifyToken(undefined, now, SECRET)).toBeNull();
+    expect(verifyToken(t, now, "short")).toBeNull();
+    expect(verifyToken("../../x.1.y", now, SECRET)).toBeNull();
   });
   it("jelszó-ellenőrzés: rövid beállított jelszóval az admin zárva", () => {
     expect(passwordMatches("helyes-jelszo-123", { ADMIN_PASSWORD: "helyes-jelszo-123" })).toBe(true);
@@ -142,5 +145,21 @@ describe("audit-javítások (P1-2, P1-3, P1-4)", () => {
     expect(isIndexable({ PUBLIC_INDEXING: "true", SITE_URL: "https://pelda.hu" })).toBe(true);
     expect(configIssues({ BUILD_SITE_URL: "https://a.hu", SITE_URL: "https://b.hu" }).some((i) => i.includes("eltér a buildkor"))).toBe(true);
     expect(configIssues({ BUILD_PUBLIC_INDEXING: "false", PUBLIC_INDEXING: "true", SITE_URL: "https://a.hu" }).some((i) => i.includes("PUBLIC_INDEXING"))).toBe(true);
+  });
+});
+
+describe("e-mail-újrapróbálás (P2-5)", () => {
+  it("növekvő várakozás, felső korláttal; a kísérletek száma korlátos", async () => {
+    const { retryDelayMs, retryDue, MAX_MAIL_ATTEMPTS } = await import("./quotes");
+    expect([1, 2, 3, 4].map((n) => retryDelayMs(n) / 60_000)).toEqual([1, 2, 4, 8]);
+    expect(retryDelayMs(20)).toBe(6 * 60 * 60_000);
+    const now = new Date("2026-12-01T12:00:00Z");
+    const ago = (min: number) => new Date(now.getTime() - min * 60_000);
+    expect(retryDue(0, null, now)).toBe(true);
+    expect(retryDue(1, ago(0.5), now)).toBe(false); // közvetlenül a hiba után NEM próbálkozunk újra
+    expect(retryDue(1, ago(1.5), now)).toBe(true);
+    expect(retryDue(3, ago(3), now)).toBe(false);
+    expect(retryDue(3, ago(5), now)).toBe(true);
+    expect(retryDue(MAX_MAIL_ATTEMPTS, ago(9999), now)).toBe(false);
   });
 });

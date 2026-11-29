@@ -55,3 +55,32 @@ test("az űrlap mezői mobilbarát billentyűzetet és automatikus kitöltést k
   // 16 px-nél kisebb betűméretnél az iOS ránagyít a mezőre
   expect(await page.getByLabel("Név").evaluate((e) => parseFloat(getComputedStyle(e).fontSize))).toBeGreaterThanOrEqual(16);
 });
+
+test("a választólapkák felirata keskeny képernyőn sem lóg ki és nem vágódik le", async ({ page }) => {
+  for (const width of [320, 360, 390]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto("/ajanlatkeres");
+    const clipped = async () =>
+      page.locator("label.choice").evaluateAll((labels) =>
+        labels
+          .filter((l) => {
+            const face = l.querySelector<HTMLElement>(".choice-face")!;
+            const text = face.lastElementChild as HTMLElement;
+            const f = face.getBoundingClientRect();
+            const t = text.getBoundingClientRect();
+            // a szöveg a lapkán belül van, és a lapka a képernyőn belül
+            return t.right > f.right + 0.5 || face.scrollWidth > face.clientWidth + 1 || f.right > window.innerWidth;
+          })
+          .map((l) => l.textContent?.trim()),
+      );
+    expect(await clipped(), `1. lépés, ${width}px`).toEqual([]);
+    await pick(page, "Fűnyírás, gyepápolás");
+    await pick(page, "Egyszeri munka");
+    await page.getByRole("button", { name: "Tovább", exact: true }).click();
+    expect(await clipped(), `2. lépés, ${width}px`).toEqual([]);
+    await pick(page, "Vonyarcvashegy");
+    await page.getByRole("button", { name: "Tovább", exact: true }).click();
+    expect(await clipped(), `3. lépés, ${width}px`).toEqual([]);
+    await page.evaluate(() => sessionStorage.clear());
+  }
+});

@@ -42,6 +42,24 @@ function newToken(): string {
   return typeof crypto.randomUUID === "function" ? crypto.randomUUID() : Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
+/** Újratöltés után: a kitöltéshez tartozó fotók listája és előnézetei a szerverről. Hiba esetén üres lista – az űrlap enélkül is működik. */
+async function restorePhotos(draftToken: string): Promise<PhotoItem[]> {
+  try {
+    const headers = { "x-draft-token": draftToken };
+    const res = await fetch("/api/ajanlat/foto", { headers });
+    if (!res.ok) return [];
+    const { photos } = (await res.json()) as { photos: { id: string; name: string }[] };
+    return await Promise.all(
+      photos.map(async (p): Promise<PhotoItem> => {
+        const img = await fetch(`/api/ajanlat/foto/${p.id}`, { headers }).catch(() => null);
+        return { key: p.id, name: p.name, status: "done", progress: 100, serverId: p.id, previewUrl: img?.ok ? URL.createObjectURL(await img.blob()) : undefined };
+      }),
+    );
+  } catch {
+    return [];
+  }
+}
+
 function Choice({ type, name, value, checked, onChange, children, hint }: { type: "checkbox" | "radio"; name: string; value: string; checked: boolean; onChange: () => void; children: React.ReactNode; hint?: string }) {
   return (
     <label className="choice">
@@ -79,12 +97,14 @@ export function QuoteWizard() {
     openedAt.current = Date.now();
     let restored: Partial<FormState> = {};
     let token = "";
+    let savedStep = 0;
     try {
       const raw = sessionStorage.getItem(STORE_KEY);
       if (raw) {
-        const saved = JSON.parse(raw) as { form?: Partial<FormState>; token?: string };
+        const saved = JSON.parse(raw) as { form?: Partial<FormState>; token?: string; step?: number };
         restored = saved.form ?? {};
         token = saved.token ?? "";
+        savedStep = saved.step === 1 || saved.step === 2 ? saved.step : 0;
       }
     } catch {
       /* nincs elérhető tároló – az űrlap enélkül is működik */
@@ -93,19 +113,25 @@ export function QuoteWizard() {
     const services = [...(restored.services ?? [])];
     if (preset && QUOTE_SERVICES.some((s) => s.id === preset) && !services.includes(preset as QuoteServiceId)) services.push(preset as QuoteServiceId);
     setForm({ ...EMPTY, ...restored, services, consent: false, hp: "" });
-    setDraftToken(/^[A-Za-z0-9-]{16,64}$/.test(token) ? token : newToken());
+    const hadToken = /^[A-Za-z0-9-]{16,64}$/.test(token);
+    const activeToken = hadToken ? token : newToken();
+    setDraftToken(activeToken);
+    // ugyanoda tesszük vissza a látogatót, ahol tartott (csak ha az addigi lépések adatai megvannak)
+    if (savedStep > 0 && services.length > 0 && restored.frequency) setStep(savedStep);
     setReady(true);
+    // a korábban feltöltött, még el nem küldött fotók visszaállítása a szerverről
+    if (hadToken) void restorePhotos(activeToken).then((items) => items.length && setPhotos((current) => (current.length ? current : items)));
     track("quote_open", preset ?? undefined);
   }, []);
 
   useEffect(() => {
     if (!ready || sent) return;
     try {
-      sessionStorage.setItem(STORE_KEY, JSON.stringify({ form: { ...form, consent: false }, token: draftToken }));
+      sessionStorage.setItem(STORE_KEY, JSON.stringify({ form: { ...form, consent: false }, token: draftToken, step }));
     } catch {
       /* szándékosan üres */
     }
-  }, [form, draftToken, ready, sent]);
+  }, [form, draftToken, step, ready, sent]);
 
   const set = <K extends keyof FormState>(key: K, value: FormState[K]) => {
     if (!started.current) {
@@ -321,7 +347,7 @@ export function QuoteWizard() {
           </h2>
           <fieldset className="mt-6" {...invalid("settlement")}>
             <legend className="field-label">Hol van a kert?</legend>
-            <div className="mt-2 grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+            <div className="choice-wrap mt-2 sm:grid sm:grid-cols-3">
               {AREA_NAMES.map((name) => (
                 <Choice key={name} type="radio" name="settlement" value={name} checked={form.settlementChoice === name} onChange={() => set("settlementChoice", name)}>
                   {name}
@@ -405,7 +431,7 @@ export function QuoteWizard() {
 
           <fieldset className="mt-7">
             <legend className="field-label">Hogyan válaszoljak?</legend>
-            <div className="mt-2 grid grid-cols-3 gap-2.5">
+            <div className="choice-wrap mt-2 sm:grid sm:grid-cols-3">
               {CONTACT_PREFERENCES.map((c) => (
                 <Choice key={c.id} type="radio" name="contactPreference" value={c.id} checked={form.contactPreference === c.id} onChange={() => set("contactPreference", c.id)}>
                   {c.label}

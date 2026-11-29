@@ -116,7 +116,11 @@
   .field-error { color: var(--color-danger); font-size: 0.9375rem; font-weight: 500; margin-top: 0.4rem; }
 
   /* választó „lapkák” (jelölőnégyzet / rádió) */
-  .choice { position: relative; display: block; }
+  .choice { position: relative; display: block; min-width: 0; }
+  /* Keskeny képernyőn a lapkák a szövegükhöz igazodó szélességűek és sorokba törnek: hosszú felirat
+     (pl. „Vonyarcvashegy”) sem lóg ki vagy vágódik le. Szélesebb nézetben a szülő rácsot ad. */
+  .choice-wrap { display: flex; flex-wrap: wrap; gap: 0.625rem; }
+  .choice-face > span:last-child { min-width: 0; overflow-wrap: anywhere; }
   .choice input { position: absolute; inset: 0; z-index: 1; opacity: 0; cursor: pointer; width: 100%; height: 100%; }
   .choice span.choice-face {
     display: flex; align-items: center; gap: 0.7rem; min-height: 3.375rem; padding: 0.7rem 1rem;
