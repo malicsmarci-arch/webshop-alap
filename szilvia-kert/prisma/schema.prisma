@@ -1,0 +1,92 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum QuoteStatus {
+  NEW
+  CONTACTED
+  QUOTED
+  WON
+  LOST
+  SPAM
+}
+
+enum MailStatus {
+  PENDING
+  SENT
+  FAILED
+  SKIPPED
+}
+
+/// Egy beérkezett ajánlatkérés. Személyes adat: törölhető az adminból (a fotókkal együtt).
+model QuoteRequest {
+  id                String      @id @default(cuid())
+  reference         String      @unique
+  createdAt         DateTime    @default(now())
+  updatedAt         DateTime    @updatedAt
+  status            QuoteStatus @default(NEW)
+  name              String
+  phone             String
+  email             String?
+  settlement        String
+  services          String[]
+  frequency         String
+  gardenSize        String?
+  message           String
+  contactPreference String
+  consentAt         DateTime
+  consentVersion    String
+  sourcePath        String?
+  adminNote         String?
+  notifyStatus      MailStatus  @default(PENDING)
+  notifyAttempts    Int         @default(0)
+  customerMail      MailStatus  @default(SKIPPED)
+  photos            QuotePhoto[]
+
+  @@index([status, createdAt])
+}
+
+/// Feltöltött kertfotó. Az űrlap kitöltése közben jön létre (draftToken), elküldéskor kapcsolódik a kéréshez.
+model QuotePhoto {
+  id           String        @id @default(cuid())
+  createdAt    DateTime      @default(now())
+  draftToken   String
+  quoteId      String?
+  quote        QuoteRequest? @relation(fields: [quoteId], references: [id], onDelete: Cascade)
+  storageKey   String
+  thumbKey     String
+  sizeBytes    Int
+  width        Int
+  height       Int
+  originalName String?
+
+  @@index([draftToken])
+  @@index([quoteId])
+  @@index([createdAt])
+}
+
+/// Kérésfékezés számlálója (rögzített időablak).
+model RateLimitBucket {
+  key         String   @id
+  windowStart DateTime
+  count       Int
+  expiresAt   DateTime
+
+  @@index([expiresAt])
+}
+
+/// Saját, süti és azonosító nélküli eseménynapló (konverziók számolása). Személyes adatot nem tartalmaz.
+model SiteEvent {
+  id        String   @id @default(cuid())
+  createdAt DateTime @default(now())
+  name      String
+  path      String?
+  detail    String?
+
+  @@index([name, createdAt])
+}

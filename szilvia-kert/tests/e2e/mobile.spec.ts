@@ -1,0 +1,57 @@
+import { pick } from "./helpers";
+import { expect, test } from "@playwright/test";
+
+const PAGES = ["/", "/szolgaltatasok", "/szolgaltatasok/rendszeres-kertfenntartas", "/szolgaltatasi-terulet", "/rolam", "/ajanlatkeres", "/adatkezeles", "/impresszum"];
+
+test("nincs vízszintes túlcsordulás, a koppintható elemek elég nagyok", async ({ page }) => {
+  for (const path of PAGES) {
+    await page.goto(path);
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(overflow, `${path}: vízszintes görgetés`).toBeLessThanOrEqual(0);
+    const small = await page.locator(".btn:visible").evaluateAll((els) => els.filter((e) => e.getBoundingClientRect().height < 44).map((e) => e.textContent));
+    expect(small, `${path}: túl kicsi gomb`).toEqual([]);
+  }
+});
+
+test("mobilmenü és alsó CTA-sáv", async ({ page, viewport }) => {
+  test.skip((viewport?.width ?? 0) >= 1024, "csak mobil és tablet nézetben");
+  await page.goto("/");
+  const bar = page.locator('[data-track-place="mobil-sav"]');
+  await expect(bar).toHaveAttribute("aria-hidden", "true"); // az első képernyőn nem tolakodik
+  await page.mouse.wheel(0, 1400);
+  await expect(bar).toHaveAttribute("aria-hidden", "false");
+  await expect(bar.getByRole("link", { name: "Hívás" })).toHaveAttribute("href", "tel:+36301234567");
+
+  await page.evaluate(() => window.scrollTo(0, 0));
+  const toggle = page.getByRole("button", { name: "Menü megnyitása" });
+  await toggle.click();
+  const menu = page.getByRole("navigation", { name: "Mobil navigáció" });
+  await expect(menu).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeHidden();
+  await toggle.click();
+  await menu.getByRole("link", { name: "Hol dolgozom" }).click();
+  await expect(page).toHaveURL("/szolgaltatasi-terulet");
+  await expect(menu).toBeHidden();
+
+  // az ajánlatkérő oldalon nincs alsó sáv (ott már a cél előtt áll a látogató)
+  await page.goto("/ajanlatkeres");
+  await expect(bar).toHaveCount(0);
+  await expect(page.getByLabel("Telefonszám")).toHaveCount(0);
+});
+
+test("az űrlap mezői mobilbarát billentyűzetet és automatikus kitöltést kérnek", async ({ page }) => {
+  await page.goto("/ajanlatkeres");
+  await pick(page, "Fűnyírás, gyepápolás");
+  await pick(page, "Egyszeri munka");
+  await page.getByRole("button", { name: "Tovább", exact: true }).click();
+  await pick(page, "Keszthely");
+  await expect(page.locator("#fotok")).toHaveAttribute("accept", "image/*");
+  await page.getByRole("button", { name: "Tovább", exact: true }).click();
+  await expect(page.getByLabel("Telefonszám")).toHaveAttribute("type", "tel");
+  await expect(page.getByLabel("Telefonszám")).toHaveAttribute("autocomplete", "tel");
+  await expect(page.getByLabel(/E-mail-cím/)).toHaveAttribute("inputmode", "email");
+  await expect(page.getByLabel("Név")).toHaveAttribute("autocomplete", "name");
+  // 16 px-nél kisebb betűméretnél az iOS ránagyít a mezőre
+  expect(await page.getByLabel("Név").evaluate((e) => parseFloat(getComputedStyle(e).fontSize))).toBeGreaterThanOrEqual(16);
+});

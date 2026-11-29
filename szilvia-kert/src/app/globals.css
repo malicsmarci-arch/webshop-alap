@@ -1,0 +1,140 @@
+@import "tailwindcss";
+@import "@fontsource-variable/fraunces/opsz.css";
+@import "@fontsource-variable/instrument-sans/wght.css";
+
+/*
+ * Vizuális rendszer – „balatoni kert”
+ *   tiszafa  (yew)      mély örökzöld: fejléc, hero, záró szakasz
+ *   kankalin (primrose) tavaszi sárga: KIZÁRÓLAG a fő cselekvés (ajánlatkérés) színe
+ *   pázsit   (lawn)     élő zöld: linkek, jelölések világos háttéren
+ *   balaton             a tó tejes zöldeskékje: térkép, finom kiemelések
+ *   papír / köd         hűvös, zöldes fehér alapok
+ */
+@theme {
+  --color-yew: #1e3b2c;
+  --color-yew-deep: #152b20;
+  --color-yew-soft: #2c5240;
+  --color-primrose: #f4c93e;
+  --color-primrose-deep: #e3b420;
+  --color-lawn: #35702a;
+  --color-balaton: #a9cfc6;
+  --color-balaton-deep: #4f8f85;
+  --color-paper: #f4f7f0;
+  --color-mist: #e6ede0;
+  --color-line: #cfd9c8;
+  --color-ink: #15231a;
+  --color-ink-soft: #4a5b50;
+  --color-danger: #a8321f;
+
+  --font-display: "Fraunces Variable", "Iowan Old Style", Georgia, serif;
+  --font-sans: "Instrument Sans Variable", system-ui, -apple-system, "Segoe UI", sans-serif;
+
+  --breakpoint-xs: 26rem;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    -webkit-text-size-adjust: 100%;
+    scroll-padding-top: 5rem;
+  }
+  body {
+    background: var(--color-paper);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-size: 1.0625rem;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  h1, h2, h3 {
+    font-family: var(--font-display);
+    font-weight: 440;
+    letter-spacing: -0.015em;
+    line-height: 1.08;
+    text-wrap: balance;
+  }
+  p { text-wrap: pretty; }
+  :focus-visible {
+    outline: 3px solid var(--color-primrose-deep);
+    outline-offset: 3px;
+    border-radius: 4px;
+  }
+  ::selection { background: var(--color-primrose); color: var(--color-ink); }
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+  }
+}
+
+@layer components {
+  .wrap { width: 100%; max-width: 76rem; margin-inline: auto; padding-inline: 1.25rem; }
+  @media (min-width: 48rem) { .wrap { padding-inline: 2.5rem; } }
+
+  .display-1 { font-size: clamp(2.5rem, 9.5vw, 5.5rem); line-height: 0.98; letter-spacing: -0.028em; font-weight: 400; }
+  .display-2 { font-size: clamp(2rem, 6vw, 3.5rem); line-height: 1.04; letter-spacing: -0.022em; }
+  .display-3 { font-size: clamp(1.5rem, 4vw, 2.125rem); line-height: 1.12; }
+  .lead { font-size: clamp(1.125rem, 2.4vw, 1.3125rem); line-height: 1.5; }
+
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 0.6rem;
+    min-height: 3.375rem; padding: 0.75rem 1.6rem;
+    border-radius: 999px; font-weight: 600; font-size: 1.0625rem; line-height: 1.2;
+    text-align: center; cursor: pointer;
+    transition: background-color 0.15s, transform 0.15s, box-shadow 0.15s;
+  }
+  .btn:active { transform: translateY(1px); }
+  .btn-primary { background: var(--color-primrose); color: var(--color-ink); box-shadow: 0 2px 0 var(--color-primrose-deep); }
+  .btn-primary:hover { background: #f8d456; }
+  .btn-dark { background: var(--color-yew); color: #fff; }
+  .btn-dark:hover { background: var(--color-yew-soft); }
+  .btn-outline { border: 1.5px solid currentColor; }
+  .btn-outline:hover { background: color-mix(in srgb, currentColor 9%, transparent); }
+  .btn[disabled], .btn[aria-disabled="true"] { opacity: 0.55; cursor: not-allowed; }
+
+  .link { color: var(--color-lawn); font-weight: 600; text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 0.2em; }
+  .link:hover { text-decoration-thickness: 2.5px; }
+
+  .prose-kert > * + * { margin-top: 1em; }
+  .prose-kert h2 { font-size: 1.5rem; margin-top: 2.2em; }
+  .prose-kert h3 { font-family: var(--font-sans); font-weight: 650; font-size: 1.0625rem; letter-spacing: 0; margin-top: 1.6em; }
+  .prose-kert ul { list-style: disc; padding-left: 1.25rem; }
+  .prose-kert li + li { margin-top: 0.35em; }
+  .prose-kert a { color: var(--color-lawn); text-decoration: underline; text-underline-offset: 0.2em; }
+
+  /* űrlapelemek */
+  .field-label { display: block; font-weight: 600; margin-bottom: 0.4rem; }
+  .field-hint { color: var(--color-ink-soft); font-size: 0.9375rem; }
+  .input {
+    width: 100%; min-height: 3.375rem; padding: 0.8rem 1rem;
+    background: #fff; border: 1.5px solid var(--color-line); border-radius: 0.875rem;
+    font-size: 1.0625rem; color: var(--color-ink);
+  }
+  .input:hover { border-color: var(--color-balaton-deep); }
+  .input:focus-visible { outline-offset: 1px; border-color: var(--color-yew); }
+  .input[aria-invalid="true"] { border-color: var(--color-danger); }
+  .field-error { color: var(--color-danger); font-size: 0.9375rem; font-weight: 500; margin-top: 0.4rem; }
+
+  /* választó „lapkák” (jelölőnégyzet / rádió) */
+  .choice { position: relative; display: block; }
+  .choice input { position: absolute; inset: 0; z-index: 1; opacity: 0; cursor: pointer; width: 100%; height: 100%; }
+  .choice span.choice-face {
+    display: flex; align-items: center; gap: 0.7rem; min-height: 3.375rem; padding: 0.7rem 1rem;
+    background: #fff; border: 1.5px solid var(--color-line); border-radius: 0.875rem; font-weight: 550;
+    transition: background-color 0.12s, border-color 0.12s;
+  }
+  .choice:hover span.choice-face { border-color: var(--color-balaton-deep); }
+  .choice input:checked + span.choice-face { background: var(--color-yew); border-color: var(--color-yew); color: #fff; }
+  .choice input:focus-visible + span.choice-face { outline: 3px solid var(--color-primrose-deep); outline-offset: 3px; }
+  .choice .choice-mark {
+    flex: none; width: 1.3rem; height: 1.3rem; border: 1.5px solid var(--color-balaton-deep); border-radius: 0.4rem;
+    display: grid; place-items: center; color: transparent; background: #fff;
+  }
+  .choice input[type="radio"] + span .choice-mark { border-radius: 999px; }
+  .choice input:checked + span .choice-mark { background: var(--color-primrose); border-color: var(--color-primrose); color: var(--color-ink); }
+}
+
+/* a mobil alsó sáv ne takarja ki a lábléc alját */
+@media (max-width: 63.99rem) {
+  body.has-cta-bar { padding-bottom: 5rem; }
+}
