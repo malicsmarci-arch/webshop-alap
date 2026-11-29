@@ -42,7 +42,23 @@ A staging **külön Railway-projekt** (`szilvia-kert`), saját adatbázissal és
 Railway-projektjét és a repó gyökerében lévő `.railway/` mappát nem érinti. A konfiguráció forrása:
 `szilvia-kert/.railway/railway.ts` (a sablon gyakorlatát követi: nincs GitHub-forrás, a titkok nincsenek a fájlban).
 
-Minden parancs a `szilvia-kert` mappából fut. **A lépéseket Railway-fiók nélkül nem lehetett kipróbálni**; a
+### A jelenleg futó staging (2026-11-29)
+
+- Projekt: `szilvia-kert-staging` · környezet: `staging` · cím: https://web-staging-2695e0e5.up.railway.app
+- Szolgáltatások: `web` (a változatlan `Dockerfile`-ból épül), `Postgres` (saját kötettel).
+- **A fotók kötetre kerülnek** (`/data`, `STORAGE_DRIVER=local`, `RAILWAY_RUN_UID=0`, hogy a konténer írni tudja a
+  Railway által root tulajdonnal csatolt kötetet). A lenti konfigurációs fájl bucketet ír le; a bucket környezetbe
+  állítása az API-n keresztül nem sikerült, ezért a futó staging ettől eltér. A projektben maradt egy üres,
+  használaton kívüli `uploads` bucket – a Railway felületén törölhető.
+- A telepítés a Railway API-n keresztül történt (a munkaterület-szintű tokennel a CLI nem köthető projekthez).
+  Új verzió feltöltése ugyanígy megy: a `szilvia-kert` mappa tartalma tömörítve a projekt `up` végpontjára.
+  Saját gépről, bejelentkezett CLI-vel a lenti `railway up` parancs az egyszerűbb út.
+- Itt futott le először a változatlan Dockerfile (az `apt` lépéssel együtt), és itt derült ki a kódolt zárójeles
+  statikus útvonalak hibája is, amelyet a middleware azóta kezel.
+
+### Újraépítés a konfigurációs fájlból
+
+Minden parancs a `szilvia-kert` mappából fut. **Az alábbi CLI-lépéseket nem lehetett kipróbálni** (lásd fent); a
 konfiguráció kiértékelését teszt ellenőrzi (`src/server/railway-iac.test.ts`).
 
 1. Projekt és környezet (egyszer):
