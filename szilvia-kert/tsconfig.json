@@ -30,6 +30,7 @@
   },
   "include": [
     "**/*.ts",
+    ".railway/**/*.ts",
     "**/*.tsx",
     ".next/types/**/*.ts",
     "next-env.d.ts",

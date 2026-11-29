@@ -14,9 +14,6 @@ után új, saját remote. Utána a [docs/TESTRESZABAS.md](docs/TESTRESZABAS.md) 
 **Első lépésként olvasd el: [docs/TESTRESZABAS.md](docs/TESTRESZABAS.md)**. Ez a teendőlista a saját boltodhoz:
 név, színek, termékek, szállítás, jogi szövegek.
 
-> **Külön alkalmazás ebben a repóban:** a [`szilvia-kert/`](szilvia-kert/README.md) mappa Szilvia kertészeti
-> szolgáltatásainak önálló weboldala. A sablon kódját nem módosítja, attól függetlenül telepíthető.
-
 ## Mi van benne
 
 | Terület | Útvonalak / funkciók |

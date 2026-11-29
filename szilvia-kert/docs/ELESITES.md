@@ -36,6 +36,73 @@ docker build --build-arg SITE_URL=https://www.pelda.hu --build-arg PUBLIC_INDEXI
 Railway-n: a szolgáltatás *Root Directory* beállítása `szilvia-kert`, a változók a szolgáltatásnál adhatók meg
 (a build is látja őket). Indításkor a migrációk automatikusan lefutnak. Állapotellenőrzés: `/api/health`.
 
+## Staging a Railway-n (önálló projekt)
+
+A staging **külön Railway-projekt** (`szilvia-kert`), saját adatbázissal és bucket-tel – a webshop-sablon
+Railway-projektjét és a repó gyökerében lévő `.railway/` mappát nem érinti. A konfiguráció forrása:
+`szilvia-kert/.railway/railway.ts` (a sablon gyakorlatát követi: nincs GitHub-forrás, a titkok nincsenek a fájlban).
+
+Minden parancs a `szilvia-kert` mappából fut. **A lépéseket Railway-fiók nélkül nem lehetett kipróbálni**; a
+konfiguráció kiértékelését teszt ellenőrzi (`src/server/railway-iac.test.ts`).
+
+1. Projekt és környezet (egyszer):
+
+```bash
+railway init --name szilvia-kert
+```
+
+```bash
+railway environment new staging
+```
+
+2. Erőforrások létrehozása a konfigurációból (web, Postgres, bucket) – előbb a terv, utána az alkalmazás:
+
+```bash
+railway config plan
+```
+
+```bash
+railway config apply
+```
+
+3. Nyilvános cím a web szolgáltatásnak (a kiírt `*.up.railway.app` cím lesz a `SITE_URL`):
+
+```bash
+railway domain --service web
+```
+
+4. Változók. A titkok értéke a szabványos bemenetről érkezik, így nem kerül a parancssori előzményekbe:
+
+```bash
+printf 'https://<a-3-lépésben-kapott-cím>' | railway variable set SITE_URL --stdin --service web
+```
+
+```bash
+openssl rand -hex 32 | railway variable set SESSION_SECRET --stdin --service web
+```
+
+```bash
+pnpm admin:hash
+```
+
+   A kiírt `scrypt$…` értéket állítsa be `ADMIN_PASSWORD_HASH` néven, az előnézet jelszavát pedig
+   `PREVIEW_BASIC_AUTH` néven (`felhasznalo:jelszo` formában), ugyanígy `--stdin`-nel.
+
+5. Telepítés (a build a `SITE_URL`-t beégeti; nélküle hibával megáll):
+
+```bash
+railway up --service web --environment staging --ci
+```
+
+6. Ellenőrzés: `https://<cím>/api/health` → `{"ok":true}`; a főoldal a `PREVIEW_BASIC_AUTH` jelszavát kéri;
+   próba-ajánlatkérés fotóval, majd `/admin`.
+
+Tudnivalók:
+- A staging alvó módban fut (költségkímélés): az első kérés ébredéskor lassabb, és alvás közben az időzített
+  karbantartás sem fut.
+- A fotók a bucketbe kerülnek (`STORAGE_DRIVER=s3`), nem a konténerbe – újratelepítéskor megmaradnak.
+- E-mail stagingen nem megy ki (`EMAIL_PROVIDER=log`); a kérések az `/admin` felületen látszanak.
+
 ## 4. Előnézet Szilviának
 Élesítés előtt `PREVIEW_BASIC_AUTH=szilvia:valami-jelszo` – az oldal jelszóval védett, a keresők nem látják.
 
