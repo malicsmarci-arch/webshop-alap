@@ -57,6 +57,9 @@ async function shrink(file: File): Promise<Blob> {
   return new Promise<Blob>((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("encode"))), "image/jpeg", 0.85));
 }
 
+/** Átmeneti hiba (megszakadt kapcsolat, csonka feltöltés, szerverhiba): érdemes automatikusan újrapróbálni. */
+class TransientUploadError extends Error {}
+
 function upload(blob: Blob, name: string, draftToken: string, onProgress: (pct: number) => void): Promise<{ id: string }> {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
@@ -67,16 +70,17 @@ function upload(blob: Blob, name: string, draftToken: string, onProgress: (pct: 
     xhr.timeout = 90_000;
     xhr.upload.onprogress = (e) => e.lengthComputable && onProgress(Math.round((e.loaded / e.total) * 100));
     xhr.onload = () => {
-      let json: { id?: string; error?: string } = {};
+      let json: { id?: string; error?: string; code?: string } = {};
       try {
         json = JSON.parse(xhr.responseText);
       } catch {
         /* nem JSON */
       }
       if (xhr.status >= 200 && xhr.status < 300 && json.id) resolve({ id: json.id });
+      else if (xhr.status >= 500 || json.code === "incomplete") reject(new TransientUploadError(json.error || "A feltöltés nem sikerült. Próbálja újra."));
       else reject(new Error(json.error || "A feltöltés nem sikerült. Próbálja újra."));
     };
-    xhr.onerror = () => reject(new Error("Nincs internetkapcsolat, vagy megszakadt a feltöltés. Próbálja újra."));
+    xhr.onerror = () => reject(new TransientUploadError("Nincs internetkapcsolat, vagy megszakadt a feltöltés. Próbálja újra."));
     xhr.ontimeout = () => reject(new Error("A feltöltés túl sokáig tartott. Próbálja újra, ha jobb a térerő."));
     xhr.send(form);
   });
@@ -97,12 +101,22 @@ export function PhotoUploader({ draftToken, photos, setPhotos }: { draftToken: s
   const send = useCallback(
     async (key: string, blob: Blob, name: string) => {
       patch(key, { status: "uploading", progress: 0, error: undefined });
-      try {
-        const { id } = await upload(blob, name, draftToken, (progress) => patch(key, { progress }));
-        patch(key, { status: "done", progress: 100, serverId: id });
-        track("photo_upload");
-      } catch (e) {
-        patch(key, { status: "error", error: e instanceof Error ? e.message : "A feltöltés nem sikerült." });
+      // átmeneti hibánál egyszer magától újrapróbálja – a látogató ebből jó esetben semmit nem vesz észre
+      for (let attempt = 1; ; attempt++) {
+        try {
+          const { id } = await upload(blob, name, draftToken, (progress) => patch(key, { progress }));
+          patch(key, { status: "done", progress: 100, serverId: id });
+          track("photo_upload");
+          return;
+        } catch (e) {
+          if (e instanceof TransientUploadError && attempt < 2) {
+            patch(key, { progress: 0 });
+            await new Promise((r) => setTimeout(r, 800));
+            continue;
+          }
+          patch(key, { status: "error", error: e instanceof Error ? e.message : "A feltöltés nem sikerült." });
+          return;
+        }
       }
     },
     [draftToken, patch],

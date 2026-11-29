@@ -45,12 +45,15 @@ Ha minden adat a helyén van: `PUBLIC_INDEXING=true` (build-argumentumként **é
 
 ## 6. Üzemeltetés
 - Az `/admin` tetején megjelenik, ha valami nincs beállítva (pl. nincs e-mail-értesítés).
+- **Időzített karbantartás:** a szerver 15 percenként (és indulás után fél perccel) magától lefuttatja: a
+  félbehagyott kitöltések 48 óránál régebbi fotóinak törlését, az elakadt e-mailek újraküldését, a lejárt
+  kérésfékező számlálók és munkamenetek törlését. Külön ütemező nem kell hozzá.
 - **E-mail-hiba:** ha az értesítés nem megy ki, a kérés akkor is megvan az adminban, a rendszer pedig növekvő
-  várakozással (1, 2, 4 … perc, legfeljebb 8 kísérlet) újrapróbálja – új beküldéskor és az admin megnyitásakor.
+  várakozással (1, 2, 4 … perc, legfeljebb 8 kísérlet) újrapróbálja.
   Az admin tetején piros figyelmeztetés jelzi, ha van ki nem ment értesítés.
 - **Kilépés:** a munkamenet a szerveren is megszűnik; egy korábban lemásolt süti kilépés után nem használható.
 - **Kéretlen szűrő:** a robotgyanús beküldéseket a rendszer nem dobja el, hanem „Kéretlen” állapotban menti,
   értesítés nélkül. Időnként érdemes átnézni őket – előfordulhat köztük valódi érdeklődő.
 - Ajánlatkérés törlése (pl. az érintett kérésére): az adott kérés oldalán, a fotókkal együtt törlődik.
-- Félbehagyott kitöltések fotói 48 óra után maguktól törlődnek.
+- Félbehagyott kitöltések fotói 48 óra után maguktól törlődnek (időzített karbantartás).
 - Adatbázis-mentés: a tárhelyszolgáltató napi mentése vagy `pg_dump`.

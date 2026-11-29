@@ -7,6 +7,12 @@ export class BodyTooLargeError extends UserError {
   }
 }
 
+export class IncompleteBodyError extends UserError {
+  constructor() {
+    super("A feltöltés megszakadt. Kérjük, próbálja újra.", "incomplete");
+  }
+}
+
 /**
  * A kérés törzsének beolvasása KEMÉNY bájtkorláttal.
  * A `Content-Length` fejléc nem megbízható (hiányozhat, hamisítható), a `req.formData()` / `req.text()`
@@ -43,6 +49,9 @@ export async function readBodyLimited(req: Request, maxBytes: number, tooLargeMe
     chunks.push(value);
   }
   if (overflow) throw new BodyTooLargeError(tooLargeMessage);
+  // Épségellenőrzés: ha a kliens megadta a méretet, pontosan annyinak kell megérkeznie. Csonka törzset nem
+  // dolgozunk fel (megszakadt kapcsolat, hibás proxy) – a kliens egyértelmű, újrapróbálható hibát kap.
+  if (declared && total !== declared) throw new IncompleteBodyError();
   return Buffer.concat(chunks, total);
 }
 

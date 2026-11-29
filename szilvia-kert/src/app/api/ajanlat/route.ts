@@ -31,7 +31,7 @@ export async function POST(req: Request) {
     const suspicious = Boolean(input.hp) || (input.elapsedMs !== undefined && input.elapsedMs < 2500);
     const quote = await createQuote(input, suspicious);
     after(async () => {
-      if (!suspicious) {
+      if (!suspicious && !quote.duplicate) {
         await recordEvent("quote_submit", input.sourcePath, quote.photos.length ? "with_photos" : "no_photos");
         await sendQuoteMails(quote);
       }

@@ -1,6 +1,6 @@
 import "server-only";
 import { randomInt } from "node:crypto";
-import type { QuoteRequest, QuotePhoto } from "@prisma/client";
+import { Prisma, type QuoteRequest, type QuotePhoto } from "@prisma/client";
 import { SITE } from "@/config/site";
 import { CONSENT_VERSION, contactPreferenceLabel, frequencyLabel, gardenSizeLabel, normalizePhone, serviceLabel, type QuoteInput } from "@/lib/quote";
 import { db } from "./db";
@@ -22,32 +22,47 @@ export type QuoteWithPhotos = QuoteRequest & { photos: QuotePhoto[] };
  * @param suspicious robotgyanús beküldés: ugyanúgy MENTJÜK, csak „Kéretlen” állapotban és értesítés nélkül.
  * Így egy tévesen robotnak nézett valódi érdeklődő sem vész el – az adminban megtalálható.
  */
-export async function createQuote(input: QuoteInput, suspicious = false): Promise<QuoteWithPhotos> {
-  const quote = await db.$transaction(async (tx) => {
-    const created = await tx.quoteRequest.create({
-      data: {
-        reference: newReference(),
-        status: suspicious ? "SPAM" : "NEW",
-        notifyStatus: suspicious ? "SKIPPED" : "PENDING",
-        name: input.name,
-        phone: normalizePhone(input.phone),
-        email: input.email || null,
-        settlement: input.settlement,
-        services: input.services,
-        frequency: input.frequency,
-        gardenSize: input.gardenSize ?? null,
-        message: input.message,
-        contactPreference: input.contactPreference,
-        consentAt: new Date(),
-        consentVersion: CONSENT_VERSION,
-        sourcePath: input.sourcePath ?? null,
-        customerMail: input.email && !suspicious ? "PENDING" : "SKIPPED",
-      },
+export async function createQuote(input: QuoteInput, suspicious = false): Promise<QuoteWithPhotos & { duplicate?: boolean }> {
+  let quote: QuoteWithPhotos;
+  try {
+    quote = await db.$transaction(async (tx) => {
+      const created = await tx.quoteRequest.create({
+        data: {
+          reference: newReference(),
+          draftToken: input.draftToken,
+          status: suspicious ? "SPAM" : "NEW",
+          notifyStatus: suspicious ? "SKIPPED" : "PENDING",
+          name: input.name,
+          phone: normalizePhone(input.phone),
+          email: input.email || null,
+          settlement: input.settlement,
+          services: input.services,
+          frequency: input.frequency,
+          gardenSize: input.gardenSize ?? null,
+          message: input.message,
+          contactPreference: input.contactPreference,
+          consentAt: new Date(),
+          consentVersion: CONSENT_VERSION,
+          sourcePath: input.sourcePath ?? null,
+          customerMail: input.email && !suspicious ? "PENDING" : "SKIPPED",
+        },
+      });
+      // csak az ehhez a kitöltéshez (draftToken) tartozó, még szabad fotók kapcsolhatók
+      if (input.photoIds.length) await tx.quotePhoto.updateMany({ where: { id: { in: input.photoIds }, draftToken: input.draftToken, quoteId: null }, data: { quoteId: created.id } });
+      return tx.quoteRequest.findUniqueOrThrow({ where: { id: created.id }, include: { photos: { orderBy: { createdAt: "asc" } } } });
     });
-    // csak az ehhez a kitöltéshez (draftToken) tartozó, még szabad fotók kapcsolhatók
-    if (input.photoIds.length) await tx.quotePhoto.updateMany({ where: { id: { in: input.photoIds }, draftToken: input.draftToken, quoteId: null }, data: { quoteId: created.id } });
-    return tx.quoteRequest.findUniqueOrThrow({ where: { id: created.id }, include: { photos: { orderBy: { createdAt: "asc" } } } });
-  });
+  } catch (e) {
+    // Ugyanez a kitöltés már be lett küldve (pl. a válasz elveszett a hálózaton, és a látogató újra megnyomta a gombot):
+    // nem hozunk létre második kérést, hanem az elsőt adjuk vissza – ugyanazzal az azonosítóval.
+    if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002" && String(e.meta?.target ?? "").includes("draftToken")) {
+      const existing = await db.quoteRequest.findUnique({ where: { draftToken: input.draftToken }, include: { photos: { orderBy: { createdAt: "asc" } } } });
+      if (existing) {
+        log.info("ismételt beküldés – a meglévő kérést adjuk vissza", { reference: existing.reference });
+        return { ...existing, duplicate: true };
+      }
+    }
+    throw e;
+  }
   log.info("ajánlatkérés rögzítve", { reference: quote.reference, photos: quote.photos.length, suspicious });
   return quote;
 }
@@ -87,6 +102,24 @@ export function retryDue(attempts: number, lastAttemptAt: Date | null, now = new
 }
 
 /**
+ * A visszaigazoló levél tartalma. SZÁNDÉKOSAN nem tartalmaz semmit, amit a beküldő szabadon írhatott
+ * (név, település, leírás): a levél bármely megadott címre kimegy, így szabad szöveggel a weboldal
+ * nevében lehetne kéretlen vagy megtévesztő üzenetet küldeni másoknak. Csak rögzített szöveg és az azonosító szerepel.
+ */
+export function customerMailContent(q: Pick<QuoteWithPhotos, "reference" | "services" | "photos">): { html: string; text: string } {
+  return renderMail({
+    heading: "Megkaptam az ajánlatkérését",
+    paragraphs: [
+      "Köszönöm, hogy megkeresett. Átnézem, amit írt, és a megadott elérhetőségen jelentkezem.",
+      `Ha telefonon keresne, erre az azonosítóra hivatkozhat: ${q.reference}.`,
+      `A kért munka: ${q.services.map(serviceLabel).join(", ")}${q.photos.length ? ` (${q.photos.length} fotóval)` : ""}.`,
+      "Ha nem Ön küldte ezt az ajánlatkérést, hagyja figyelmen kívül ezt a levelet.",
+      `Üdvözlettel: ${SITE.owner}`,
+    ],
+  });
+}
+
+/**
  * Értesítés Szilviának (a fotókkal csatolmányként) és visszaigazolás az érdeklődőnek.
  * A kérés ekkor már el van mentve; a levél sikertelensége csak az állapotot jelöli, később újrapróbáljuk.
  */
@@ -115,16 +148,7 @@ export async function sendQuoteMails(q: QuoteWithPhotos): Promise<void> {
   }
   if (q.email && (q.customerMail === "PENDING" || q.customerMail === "FAILED")) {
     try {
-      const { html, text } = renderMail({
-        heading: "Megkaptam az ajánlatkérését",
-        intro: `Kedves ${q.name}!`,
-        paragraphs: [
-          "Köszönöm, hogy megkeresett. Átnézem, amit írt, és a megadott elérhetőségen jelentkezem.",
-          `Ha telefonon keresne, erre az azonosítóra hivatkozhat: ${q.reference}.`,
-          `Amit elküldött: ${q.services.map(serviceLabel).join(", ")} – ${q.settlement}${q.photos.length ? `, ${q.photos.length} fotóval` : ""}.`,
-          `Üdvözlettel: ${SITE.owner}`,
-        ],
-      });
+      const { html, text } = customerMailContent(q);
       const r = await sendMail({ to: q.email, subject: "Megkaptam az ajánlatkérését", html, text, replyTo: notifyTo, idempotencyKey: `customer-${q.id}` });
       await db.quoteRequest.update({ where: { id: q.id }, data: { customerMail: r === "sent" ? "SENT" : "SKIPPED", customerAttempts: { increment: 1 }, mailLastAttemptAt: new Date() } });
     } catch (e) {

@@ -27,6 +27,8 @@ enum MailStatus {
 model QuoteRequest {
   id                String      @id @default(cuid())
   reference         String      @unique
+  /// a kitöltés azonosítója: ugyanaz a kitöltés csak EGY kérést hozhat létre (hálózati hiba utáni újraküldés nem duplikál)
+  draftToken        String?     @unique
   createdAt         DateTime    @default(now())
   updatedAt         DateTime    @updatedAt
   status            QuoteStatus @default(NEW)

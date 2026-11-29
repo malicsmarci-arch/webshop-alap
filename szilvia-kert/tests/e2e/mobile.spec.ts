@@ -84,3 +84,27 @@ test("a választólapkák felirata keskeny képernyőn sem lóg ki és nem vág�
     await page.evaluate(() => sessionStorage.clear());
   }
 });
+
+test("a nyitott mobilmenü párbeszédablak: a fókusz nem szökik a háttérbe, Esc után visszatér a gombra", async ({ page, viewport }) => {
+  test.skip((viewport?.width ?? 0) >= 1024, "csak mobil és tablet nézetben");
+  await page.goto("/");
+  const toggle = page.locator('button[aria-controls="mobil-menu"]');
+  await toggle.click();
+  const menu = page.getByRole("dialog", { name: "Menü" });
+  await expect(menu).toBeVisible();
+  await expect(page.locator("main")).toHaveAttribute("inert", "");
+  await expect(page.locator("footer")).toHaveAttribute("inert", "");
+  // két teljes kör Tabbal: a fókusz végig a fejlécen (és benne a menün) belül marad
+  for (let i = 0; i < 24; i++) {
+    await page.keyboard.press("Tab");
+    expect(await page.evaluate(() => !!document.activeElement?.closest("header")), `${i + 1}. Tab`).toBe(true);
+  }
+  for (let i = 0; i < 6; i++) {
+    await page.keyboard.press("Shift+Tab");
+    expect(await page.evaluate(() => !!document.activeElement?.closest("header"))).toBe(true);
+  }
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeHidden();
+  await expect(toggle).toBeFocused();
+  await expect(page.locator("main")).not.toHaveAttribute("inert", "");
+});

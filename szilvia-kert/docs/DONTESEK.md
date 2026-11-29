@@ -63,6 +63,16 @@ használaton kívüli kereskedelmi kód.
 - **Jogosultság:** minden admin oldal és szerverakció maga ellenőrzi a belépést; a layout ellenőrzése önmagában nem véd
   (a Next.js részleges renderelésnél kihagyhatja). Ezt a `tests/e2e/security.spec.ts` őrzi.
 
+- **A fotófeltöltés nem megy át a middleware-en.** A Next.js a middleware-en áthaladó kérések törzsét pufferelve
+  adja tovább, ami a több megabájtos feltöltéseknél szórványosan csonka törzset okozott (éles builden mérve kb. 7%).
+  Ezért ez az egy útvonal kimarad a middleware-ből, és maga végzi az előnézet-védelmet és a fejléceket
+  (`src/server/api-guard.ts`). A szerver a megadott mérethez képest csonka törzset elutasítja, a kliens pedig
+  átmeneti hibánál egyszer magától újrapróbál.
+- **Egy kitöltés = egy kérés.** A kitöltés azonosítója egyedi az adatbázisban: az újraküldés (elveszett válasz,
+  dupla kattintás) a már létrejött kérés azonosítóját adja vissza, nem hoz létre másodikat.
+- **A visszaigazoló levél csak rögzített szöveget tartalmaz** (se név, se település, se leírás), mert bármely megadott
+  címre kimegy – szabad szöveggel a weboldal nevében lehetne másoknak üzenni.
+
 ## 5. Tudatos egyszerűsítések
 
 - Az admin egyetlen jelszóval védett (aláírt, 12 órás süti, próbálkozás-korlát). Több felhasználó vagy kétlépcsős

@@ -50,7 +50,7 @@ test("P0-1: az admin oldalak tartalma részleges (RSC) lekéréssel sem érhető
 test("P1-1: robotgyanús beküldés is mentésre kerül (Kéretlen), a siker mindig azonosítóval jár", async ({ playwright, baseURL }) => {
   const anon = await playwright.request.newContext({ baseURL, extraHTTPHeaders: { "x-forwarded-for": "198.51.100.32" } });
   for (const [name, extra] of [["Mezes Bodon", { hp: "https://pelda.hu" }], ["Gyors Geza", { elapsedMs: 900 }]] as const) {
-    const res = await anon.post("/api/ajanlat", { data: { ...base, name, phone: "+36201112233", email: "valaki@example.com", message: "", draftToken: "sec-p11-token-0123456789", ...extra } });
+    const res = await anon.post("/api/ajanlat", { data: { ...base, name, phone: "+36201112233", email: "valaki@example.com", message: "", draftToken: `sec-p11-${name.replace(/\W/g, "")}-0123456789`, ...extra } });
     const json = await res.json();
     expect(json.ok).toBe(true);
     expect(json.reference).toMatch(/^K-[A-Z0-9]{5}$/);
@@ -82,9 +82,7 @@ test("P1-3: túlméretes törzs Content-Length nélkül is 413, nem kerül a mem
   const head = Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="draftToken"\r\n\r\nsec-p13-token-0123456789\r\n--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="nagy.jpg"\r\nContent-Type: image/jpeg\r\n\r\n`);
   const chunk = Buffer.alloc(512 * 1024, 0x41);
   let sent = 0;
-  // Adatfolyam Content-Length nélkül (chunked), összesen 9,5 MB: a saját 8 MB-os korlátunk fölött, de a Next.js
-  // 10 MB-os belső korlátja alatt – így ez a teszt a MI korlátunkat méri. (10 MB fölött a Next.js maga vágja le a törzset;
-  // azt éles builden kézzel ellenőriztük: 20 és 60 MB-ra is 413, korlátos memóriahasználattal.)
+  // Adatfolyam Content-Length nélkül (chunked), összesen 9,5 MB – a 8 MB-os korlát fölött.
   const stream = new ReadableStream<Uint8Array>({
     pull(controller) {
       if (sent === 0) controller.enqueue(head);
@@ -94,11 +92,8 @@ test("P1-3: túlméretes törzs Content-Length nélkül is 413, nem kerül a mem
     },
   });
   const res = await fetch(`${baseURL}/api/ajanlat/foto`, { method: "POST", body: stream, duplex: "half", headers: { "content-type": `multipart/form-data; boundary=${boundary}`, "x-forwarded-for": "198.51.100.33" } } as RequestInit);
-  // Elutasítás kétféleképp jöhet: 413 (a korlátunk), vagy 400, ha a darabolt törzs csonkán érkezik meg a
-  // Next.js-től és az űrlap nem értelmezhető. A biztonsági követelmény mindkét esetben teljesül:
-  // a kérés nem fogadható el, és semmi nem kerül tárolásra.
-  expect([400, 413]).toContain(res.status);
-  expect(["too_large", "bad_request"]).toContain((await res.json()).code);
+  expect(res.status).toBe(413);
+  expect((await res.json()).code).toBe("too_large");
   // semmi nem került tárolásra ebből a kérésből
   expect(await db.quotePhoto.count({ where: { draftToken: "sec-p13-token-0123456789" } })).toBe(0);
 
@@ -147,4 +142,55 @@ test("P2-6: kilépés után a korábbi munkamenet-süti azonnal érvénytelen", 
   await expect(page).toHaveURL("/admin/belepes");
   // ugyanaz a (lemásolt) süti kilépés után már nem ér semmit
   expect(await probe()).toBe(401);
+});
+
+test("P2-4: ugyanaz a kitöltés újraküldve nem hoz létre második kérést", async ({ playwright, baseURL }) => {
+  const anon = await playwright.request.newContext({ baseURL, extraHTTPHeaders: { "x-forwarded-for": "198.51.100.34" } });
+  const body = { ...base, name: "Dupla Dénes", phone: "+36201112233", email: "", message: "", draftToken: "sec-p24-token-0123456789" };
+  const first = await (await anon.post("/api/ajanlat", { data: body })).json();
+  // a válasz „elveszett”, a látogató újra megnyomja a gombot – akár párhuzamosan is
+  const again = await Promise.all([1, 2, 3].map(async () => (await anon.post("/api/ajanlat", { data: body })).json()));
+  for (const r of again) expect(r).toEqual({ ok: true, reference: first.reference });
+  expect(await db.quoteRequest.count({ where: { name: "Dupla Dénes" } })).toBe(1);
+  // párhuzamos első beküldés: versenyhelyzetben is pontosan egy rekord
+  const race = { ...body, name: "Verseny Vera", draftToken: "sec-p24-race-0123456789ab" };
+  // külön „kliens-IP”, hogy a kérésfékezés (6/óra) ne szóljon bele
+  const racer = await playwright.request.newContext({ baseURL, extraHTTPHeaders: { "x-forwarded-for": "198.51.100.35" } });
+  const results = await Promise.all([1, 2, 3, 4].map(async () => (await racer.post("/api/ajanlat", { data: race })).json()));
+  for (const r of results) expect(r.ok, JSON.stringify(r)).toBe(true);
+  expect(new Set(results.map((r) => r.reference)).size).toBe(1);
+  expect(await db.quoteRequest.count({ where: { name: "Verseny Vera" } })).toBe(1);
+});
+
+test("P2-13: az admin lista érvénytelen szűrővel sem ad szerverhibát", async ({ page }) => {
+  await page.goto("/admin/belepes");
+  await page.getByLabel("Jelszó").fill(E2E_ADMIN_PASSWORD);
+  await page.getByRole("button", { name: "Belépés" }).click();
+  await expect(page).toHaveURL("/admin");
+  for (const bad of ["toString", "constructor", "__proto__", "NINCS", "'; DROP TABLE--"]) {
+    const res = await page.goto(`/admin?allapot=${encodeURIComponent(bad)}`);
+    expect(res?.status(), bad).toBe(200);
+    await expect(page.getByRole("link", { name: "Mind", exact: true })).toBeVisible();
+  }
+});
+
+test("érvényes, több megabájtos feltöltések megbízhatóan megérkeznek (nincs csonka törzs)", async ({ baseURL }) => {
+  // Regresszió: a middleware törzspufferelése a 4 MB körüli feltöltések kb. 7%-át csonkolta.
+  const { readFileSync } = await import("node:fs");
+  const big = readFileSync("tests/fixtures/kert-nagy.jpg");
+  const small = readFileSync("tests/fixtures/kert-kicsi.png");
+  const outcomes: Record<string, number> = {};
+  const one = async (i: number, buf: Buffer, type: string) => {
+    const fd = new FormData();
+    fd.append("draftToken", `megbizhato-token-0123456789-${i}`);
+    fd.append("file", new Blob([new Uint8Array(buf)], { type }), "foto");
+    const r = await fetch(`${baseURL}/api/ajanlat/foto`, { method: "POST", body: fd, headers: { "x-forwarded-for": `10.7.${i >> 8}.${i & 255}` } });
+    const key = r.status === 200 ? "200" : `${r.status} ${(await r.text()).slice(0, 80)}`;
+    outcomes[key] = (outcomes[key] ?? 0) + 1;
+    expect(r.headers.get("x-content-type-options")).toBe("nosniff"); // a middleware nélkül is megvannak a fejlécek
+  };
+  // párosával, ahogy a böngésző két fotót egyszerre tölt fel
+  for (let i = 0; i < 80; i += 2) await Promise.all([one(i, big, "image/jpeg"), one(i + 1, small, "image/png")]);
+  expect(outcomes).toEqual({ "200": 80 });
+  await db.quotePhoto.deleteMany({ where: { draftToken: { startsWith: "megbizhato-token-" } } });
 });

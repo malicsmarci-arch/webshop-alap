@@ -140,6 +140,10 @@ test("teljes ajánlatkérés fotókkal: feltöltés, előnézet, eltávolítás,
 });
 
 test("újratöltés után ugyanott folytatható: megmarad a lépés, a szöveg és a feltöltött fotók is", async ({ page }) => {
+  const failed: string[] = [];
+  page.on("response", async (r) => {
+    if (r.url().includes("/api/ajanlat/foto") && r.status() >= 400) failed.push(`${r.status()} ${r.request().method()} ${await r.text().catch(() => "")}`);
+  });
   await stepOne(page);
   await pick(page, "Gyenesdiás");
   await page.getByLabel(/Mit kellene elvégezni/).fill("Megmaradó szöveg");
@@ -147,10 +151,8 @@ test("újratöltés után ugyanott folytatható: megmarad a lépés, a szöveg �
   const list = page.getByRole("list", { name: "Csatolt fotók" });
   await expect(list.locator("img")).toHaveCount(2);
   await expect(list.getByRole("progressbar")).toHaveCount(0, { timeout: 30_000 });
-  await expect(list.getByText("Nem sikerült")).toHaveCount(0); // mindkét feltöltés sikeres volt
+  await expect(list.getByText("Nem sikerült"), `sikertelen fotókérések: ${failed.join(" | ")}`).toHaveCount(0); // mindkét feltöltés sikeres volt
 
-  const failed: string[] = [];
-  page.on("response", (r) => void (r.url().includes("/api/ajanlat/foto") && r.status() >= 400 && failed.push(`${r.status()} ${r.request().method()} ${r.url()}`)));
   await page.reload();
   // ugyanazon a lépésen, ugyanazokkal az adatokkal és fotókkal
   await expect(page.getByRole("heading", { name: "Meséljen a kertről" })).toBeVisible();
@@ -217,9 +219,9 @@ test("az API a kliens megkerülésével sem fogad el hibás adatot vagy álcázo
   const valid = { services: ["soveny"], frequency: "egyszeri", settlement: "Keszthely", message: "", photoIds: [], name: "", phone: "06301234567", email: "", contactPreference: "telefon", consent: true, draftToken: "api-teszt-token-0123456789" };
   const png = await sharp({ create: { width: 40, height: 40, channels: 3, background: "#fff" } }).png().toBuffer();
   const mine = await (await upload("a.png", "image/png", png)).json();
-  const stolen = await request.post("/api/ajanlat", { data: { ...valid, name: "Idegen Token", draftToken: "masik-token-0123456789abc", photoIds: [mine.id], elapsedMs: 5000 } });
+  const stolen = await request.post("/api/ajanlat", { data: { ...valid, name: `Idegen Token ${test.info().project.name}`, draftToken: `masik-token-${test.info().project.name}-0123456789`, photoIds: [mine.id], elapsedMs: 5000 } });
   expect(stolen.status()).toBe(200);
-  expect((await db.quoteRequest.findFirstOrThrow({ where: { name: "Idegen Token" }, include: { photos: true } })).photos).toHaveLength(0);
+  expect((await db.quoteRequest.findFirstOrThrow({ where: { name: `Idegen Token ${test.info().project.name}` }, include: { photos: true } })).photos).toHaveLength(0);
   // idegen tokennel törölni sem lehet
   await request.delete(`/api/ajanlat/foto/${mine.id}`, { headers: { "x-draft-token": "masik-token-0123456789abc" } });
   expect(await db.quotePhoto.count({ where: { id: mine.id } })).toBe(1);

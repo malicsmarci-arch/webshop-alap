@@ -23,7 +23,9 @@ export default async function AdminInbox({ searchParams }: { searchParams: Promi
   // Az ellenőrzés az OLDALBAN van, nem csak a layoutban: részleges (RSC) lekérésnél a Next.js a layoutot kihagyhatja.
   await requireAdmin();
   const filter = (await searchParams).allapot as QuoteStatus | undefined;
-  const where = filter && filter in STATUS_LABEL ? { status: filter } : { status: { not: "SPAM" as QuoteStatus } };
+  // `Object.hasOwn`: az `in` az örökölt neveket (pl. "toString") is érvényes állapotnak fogadná el
+  const where = filter && Object.hasOwn(STATUS_LABEL, filter) ? { status: filter } : { status: { not: "SPAM" as QuoteStatus } };
+  const activeFilter = filter && Object.hasOwn(STATUS_LABEL, filter) ? filter : undefined;
   // az elakadt levelek újraküldése a válasz UTÁN fut: egy lassú e-mail-szolgáltató nem lassíthatja a listát
   after(() => retryFailedNotifications().catch(() => undefined));
   const since = new Date(Date.now() - 30 * 24 * 3600 * 1000);
@@ -57,15 +59,15 @@ export default async function AdminInbox({ searchParams }: { searchParams: Promi
       )}
 
       <nav aria-label="Szűrés állapot szerint" className="flex flex-wrap gap-2">
-        <Link href="/admin" className={`rounded-full px-4 py-2 text-[0.9375rem] font-medium ${!filter ? "bg-yew text-white" : "bg-white"}`}>Mind</Link>
+        <Link href="/admin" className={`rounded-full px-4 py-2 text-[0.9375rem] font-medium ${!activeFilter ? "bg-yew text-white" : "bg-white"}`}>Mind</Link>
         {(Object.keys(STATUS_LABEL) as QuoteStatus[]).map((s) => (
-          <Link key={s} href={`/admin?allapot=${s}`} className={`rounded-full px-4 py-2 text-[0.9375rem] font-medium ${filter === s ? "bg-yew text-white" : "bg-white"}`}>
+          <Link key={s} href={`/admin?allapot=${s}`} className={`rounded-full px-4 py-2 text-[0.9375rem] font-medium ${activeFilter === s ? "bg-yew text-white" : "bg-white"}`}>
             {STATUS_LABEL[s]} ({count(s)})
           </Link>
         ))}
       </nav>
 
-      {!filter && count("SPAM") > 0 && (
+      {!activeFilter && count("SPAM") > 0 && (
         <p className="mt-4 text-[0.9375rem] text-ink-soft">
           {count("SPAM")} beküldést a rendszer robotgyanúsnak jelölt, ezekről nem ment értesítés.{" "}
           <Link href="/admin?allapot=SPAM" className="link">Nézze át őket</Link> – előfordulhat köztük valódi érdeklődő.

@@ -105,7 +105,7 @@ describe("tárolás és e-mail", () => {
 
 describe("audit-javítások (P1-2, P1-3, P1-4)", () => {
   it("P1-3: a törzs olvasása a korlátnál megszakad, Content-Length nélkül is", async () => {
-    const { readBodyLimited, BodyTooLargeError, parseFormData } = await import("./body");
+    const { readBodyLimited, BodyTooLargeError, IncompleteBodyError, parseFormData } = await import("./body");
     const stream = (chunks: number, size: number) => {
       let i = 0;
       return new ReadableStream<Uint8Array>({ pull: (c) => (i++ < chunks ? c.enqueue(new Uint8Array(size)) : c.close()) });
@@ -116,6 +116,9 @@ describe("audit-javítások (P1-2, P1-3, P1-4)", () => {
     await expect(readBodyLimited(req(stream(40, 1024 * 1024)), 1000)).rejects.toBeInstanceOf(BodyTooLargeError); // 40 MB: a levezetési korlát fölött megszakítva
     await expect(readBodyLimited(req("x", { "content-length": "999999" }), 1000)).rejects.toBeInstanceOf(BodyTooLargeError);
     await expect(parseFormData(Buffer.from("x"), "application/json")).rejects.toThrow();
+    // csonka törzs: a megadott méretnél kevesebb érkezett → nem dolgozzuk fel
+    await expect(readBodyLimited(req(stream(2, 100), { "content-length": "500" }), 1000)).rejects.toBeInstanceOf(IncompleteBodyError);
+    expect((await readBodyLimited(req(stream(5, 100), { "content-length": "500" }), 1000)).length).toBe(500);
   });
   it("P1-4: a kliens-IP a megbízható proxyk száma szerint, hamisított elemek figyelmen kívül", async () => {
     const { trustedProxyHops } = await import("./rate-limit");
@@ -161,5 +164,20 @@ describe("e-mail-újrapróbálás (P2-5)", () => {
     expect(retryDue(3, ago(3), now)).toBe(false);
     expect(retryDue(3, ago(5), now)).toBe(true);
     expect(retryDue(MAX_MAIL_ATTEMPTS, ago(9999), now)).toBe(false);
+  });
+});
+
+describe("visszaigazoló levél (P2-11)", () => {
+  it("csak rögzített szöveget és az azonosítót tartalmazza – a beküldő szabad szövege nem kerülhet bele", async () => {
+    const { customerMailContent } = await import("./quotes");
+    const hostile = { reference: "K-ABCDE", services: ["soveny", "gyepapolas"], photos: [{}, {}], name: "NYERT! Kattintson: http://csalo.example", settlement: "http://csalo.example", message: "http://csalo.example" };
+    const { html, text } = customerMailContent(hostile as never);
+    for (const out of [html, text]) {
+      expect(out).not.toContain("csalo.example");
+      expect(out).not.toContain("NYERT");
+      expect(out).toContain("K-ABCDE");
+      expect(out).toContain("Sövény, bokrok, metszés");
+      expect(out).toContain("2 fotóval");
+    }
   });
 });

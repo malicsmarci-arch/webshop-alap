@@ -27,6 +27,8 @@ export default function config(phase: string): NextConfig {
   return {
     distDir: process.env.NEXT_DIST_DIR ?? ".next",
     output: "standalone",
+    // A standalone kimenet gyökere mindig ez a mappa – akkor is, ha egy szülő mappában másik lockfile van.
+    outputFileTracingRoot: import.meta.dirname,
     poweredByHeader: false,
     reactStrictMode: true,
     serverExternalPackages: ["sharp", "@prisma/client"],
