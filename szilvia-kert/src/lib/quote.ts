@@ -1,5 +1,10 @@
 import { z } from "zod";
 
+// A zod 4 alapból kipróbálja, használhat-e `new Function`-t (gyorsított értelmezéshez). Szigorú CSP mellett a böngésző
+// ezt a próbát is biztonságiszabály-sértésként jelenti, pedig a hívás el van kapva. A `jitless` mód kihagyja a próbát;
+// ekkora űrlapnál a sebességkülönbség nem mérhető.
+z.config({ jitless: true });
+
 /**
  * Az ajánlatkérés közös szabályai: ugyanazt a sémát használja az űrlap (kliens) és az API (szerver),
  * így a két oldal nem csúszhat szét.

@@ -126,3 +126,20 @@ test("a JavaScript-darabok kódolt zárójeles címen is betöltenek (proxy/CDN-
     expect((await request.get(encoded)).status(), encoded).toBe(200);
   }
 });
+
+test("egyik oldal sem sérti a saját biztonsági szabályát (CSP)", async ({ page }) => {
+  // Regresszió: a zod 4 `new Function` próbája minden oldalon CSP-sértést jelentett a böngészőben.
+  await page.addInitScript(() => {
+    (window as unknown as { __csp: string[] }).__csp = [];
+    document.addEventListener("securitypolicyviolation", (e) => (window as unknown as { __csp: string[] }).__csp.push(`${e.violatedDirective} ${e.blockedURI} ${e.sourceFile}:${e.lineNumber}`));
+  });
+  for (const path of PAGES) {
+    await page.goto(path, { waitUntil: "networkidle" });
+    expect(await page.evaluate(() => (window as unknown as { __csp: string[] }).__csp), path).toEqual([]);
+  }
+  // az űrlap használata közben sem (a validáció a böngészőben is fut)
+  await page.goto("/ajanlatkeres");
+  await page.getByRole("button", { name: "Tovább", exact: true }).click();
+  await expect(page.getByText("Válasszon legalább egy munkát.")).toBeVisible();
+  expect(await page.evaluate(() => (window as unknown as { __csp: string[] }).__csp)).toEqual([]);
+});
