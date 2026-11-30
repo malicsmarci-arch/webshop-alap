@@ -24,7 +24,7 @@ export function middleware(req: NextRequest) {
 
   const { pathname } = req.nextUrl;
   const sec = securityHeaders(process.env, pathname);
-  if (pathname !== "/api/health" && !previewAuthOk(req.headers.get("authorization"))) {
+  if (!PREVIEW_EXEMPT.has(pathname) && !previewAuthOk(req.headers.get("authorization"))) {
     return new NextResponse("Az előnézet jelszóval védett.", {
       status: 401,
       headers: { "Content-Type": "text/plain; charset=utf-8", "WWW-Authenticate": 'Basic realm="Elonezet", charset="UTF-8"', "Cache-Control": "no-store", ...sec },
@@ -34,6 +34,14 @@ export function middleware(req: NextRequest) {
   for (const [k, v] of Object.entries(sec)) res.headers.set(k, v);
   return res;
 }
+
+/**
+ * Az előnézet-védelem alól kivett címek:
+ *  - az állapotellenőrzés (a tárhely jelszó nélkül hívja);
+ *  - a webalkalmazás-leíró és az ikonok: ezeket a böngésző hitelesítő adatok NÉLKÜL kéri le, így jelszóvédelem
+ *    mellett 401-et kapnának (konzolhiba minden oldalon). Bizalmas adatot nem tartalmaznak.
+ */
+export const PREVIEW_EXEMPT: ReadonlySet<string> = new Set(["/api/health", "/manifest.webmanifest", "/icon.svg", "/apple-icon.png"]);
 
 /** `%28` / `%29` → `(` / `)` a statikus útvonalban (más kódolt karakter, pl. `%5B`, változatlan marad). */
 export function normalizeStaticPath(rawPath: string): string {

@@ -228,3 +228,11 @@ describe("statikus útvonalak normalizálása (Railway-stagingen talált hiba)",
     expect(normalizeStaticPath("/_next/static/css/abc.css")).toBe("/_next/static/css/abc.css");
   });
 });
+
+describe("előnézet-védelem kivételei", () => {
+  it("csak az állapotellenőrzés és a hitelesítés nélkül lekért, nem bizalmas fájlok mentesülnek", async () => {
+    const { PREVIEW_EXEMPT } = await import("../middleware");
+    expect([...PREVIEW_EXEMPT].sort()).toEqual(["/api/health", "/apple-icon.png", "/icon.svg", "/manifest.webmanifest"]);
+    for (const p of ["/", "/admin", "/api/ajanlat", "/ajanlatkeres", "/sitemap.xml", "/og.png"]) expect(PREVIEW_EXEMPT.has(p), p).toBe(false);
+  });
+});
