@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowUpRight, Award, CalendarCheck, Check, MapPin, Sprout } from "lucide-react";
+import { ArrowUpRight, Award, CalendarCheck, MapPin, Sprout } from "lucide-react";
 import heroImage from "@/assets/hero-balaton.jpg";
 import whyImage from "@/assets/kasvirag.jpg";
 import { AreaMap } from "@/components/area-map";
@@ -9,6 +9,7 @@ import { ClosingCta } from "@/components/closing-cta";
 import { PhoneButton } from "@/components/cta";
 import { formatPhone, SITE, STRENGTHS } from "@/config/site";
 import { AREAS } from "@/content/areas";
+import { GardenYear } from "@/components/garden-year";
 import { CALENDAR, currentMonthIndex } from "@/content/calendar";
 import { serviceBySlug, serviceHref, TILES } from "@/content/services";
 import { pageMeta } from "@/lib/seo";
@@ -32,7 +33,8 @@ const STEPS = [
 ];
 
 export default function HomePage() {
-  const month = CALENDAR[currentMonthIndex()];
+  const monthIndex = currentMonthIndex();
+  const month = CALENDAR[monthIndex];
   const build = serviceBySlug("kertepites")!;
   const care = serviceBySlug("rendszeres-kertfenntartas")!;
 
@@ -118,26 +120,20 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* 4. Aktuális szezonális munkák */}
+      {/* 4. A kert éve: mit mikor érdemes elvégezni */}
       <section className="wrap section" aria-labelledby="szezon">
-        <div className="grid gap-6 rounded-3xl bg-white/80 p-6 ring-1 ring-line md:grid-cols-[0.9fr_1.1fr] md:items-center md:gap-10 md:p-8">
+        <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
           <div>
-            <p className="font-semibold text-lawn">{month.name}</p>
-            <h2 id="szezon" className="display-3 mt-1">Aktuális szezonális munkák</h2>
-            <div className="mt-5" data-track-place="szezon">
-              <PhoneButton variant="dark" label={`Hívjon: ${formatPhone(SITE.phone)}`} />
-            </div>
+            <p className="font-semibold text-lawn">Kertészeti naptár</p>
+            <h2 id="szezon" className="display-3 mt-1">A kert éve: mit mikor érdemes elvégezni</h2>
+            <p className="mt-2 max-w-xl text-ink-soft">Most {month.name.toLowerCase()} van – a kiemelt kártyán az időszerű munkákat látja.</p>
           </div>
-          <ul className="space-y-2.5">
-            {month.tasks.map((t) => (
-              <li key={t.label}>
-                <Link href={serviceHref(t.service)} className="group flex items-center gap-3 font-medium underline-offset-4 hover:underline">
-                  <Check aria-hidden size={20} strokeWidth={2.6} className="flex-none text-lawn" />
-                  {t.label}
-                </Link>
-              </li>
-            ))}
-          </ul>
+          <div data-track-place="szezon">
+            <PhoneButton variant="dark" label={`Hívjon: ${formatPhone(SITE.phone)}`} />
+          </div>
+        </div>
+        <div className="mt-7">
+          <GardenYear current={monthIndex} />
         </div>
       </section>
 

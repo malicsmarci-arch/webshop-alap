@@ -40,6 +40,7 @@ Szilvia észrevételei (Excel + mintaképek) és az utána tisztázott döntése
 | „Minden esetben megnézem a munkát!” | Kiemelt lépés a kezdőlapon és a kapcsolat oldalon („Megnézzük a helyszínt”), a GYIK-ben is. |
 | „Sokat kell gördíteni, szét van húzva” | Tömörebb szakaszok, kisebb címsorok: a mobil kezdőlap magassága kb. 8300 → 4800 képpont. |
 | „Betűtípus” | Outfit (címsorok) + Instrument Sans (szöveg) + Caveat (kézírásos kiemelés) – a mintaképek hangulata szerint. |
+| Kertészeti naptár (tetszett a megrendelőnek) | A kezdőlapon a teljes év látszik hónapról hónapra, az aktuális hónap kiemelve és elöl; mobilon oldalra lapozható, így nem nyújtja a lapot. |
 | „Jó tudni!” doboz | Minden szolgáltatásoldalon. |
 | „Honlapról kattintással a Facebookra” | Előkészítve: a `social.facebook` kitöltése után megjelenik (a cím még nincs meg). |
 | Képek | A kapott képek gépi (AI) képek: **hangulatképként**, „illusztráció” jelöléssel szerepelnek, referenciaként nem. |

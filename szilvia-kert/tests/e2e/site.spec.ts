@@ -70,8 +70,13 @@ test("főoldal: hat szolgáltatás Szilvia sorrendjében, erősségek, aktuális
   await expect(tiles).toHaveText([/Fűnyírás, traktoros fűnyírás/, /Sövénynyírás, formázás/, /Fűkaszálás, területtisztítás/, /Gyepszellőztetés, gyepfelújítás/, /Metszés, dísznövényápolás/, /Tavaszi és őszi kertrendezés/]);
   for (const s of ["Szakirányú végzettség", "Közel 20 év tapasztalat", "Helyi, megbízható", "Rugalmas időpont"]) await expect(page.getByText(s, { exact: true })).toBeVisible();
   const month = new Intl.DateTimeFormat("hu-HU", { timeZone: "Europe/Budapest", month: "long" }).format(new Date());
-  await expect(page.getByText(new RegExp(`^${month}$`, "i"))).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Aktuális szezonális munkák" })).toBeVisible();
+  // kertészeti naptár: mind a 12 hónap, az aktuális kiemelve és elöl
+  await expect(page.getByRole("heading", { name: "A kert éve: mit mikor érdemes elvégezni" })).toBeVisible();
+  const months = page.getByRole("list", { name: "Kerti teendők hónapról hónapra" }).locator("> li");
+  await expect(months).toHaveCount(12);
+  await expect(months.first()).toHaveAttribute("aria-current", "date");
+  await expect(months.first()).toContainText(new RegExp(month, "i"));
+  await expect(months.first()).toContainText("Most időszerű");
   await expect(page.getByText("A kertfotók illusztrációk.")).toBeVisible();
 });
 
