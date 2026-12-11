@@ -17,7 +17,7 @@ export const metadata: Metadata = pageMeta({
 export default function AreaPage() {
   return (
     <>
-      <PageHeader crumbs={[{ name: "Hol dolgozunk", path: "/szolgaltatasi-terulet" }]} title="Kertgondozás a Balaton nyugati partján" lead="Keszthelyről indulunk, és a Keszthelyi-öböl körüli településeken dolgozunk." />
+      <PageHeader crumbs={[{ name: "Hol dolgozunk", path: "/szolgaltatasi-terulet" }]} title="Kertgondozás a Balaton nyugati partján" lead="Keszthelyről indulunk, és nagyjából 30 kilométeres körzetben vállalunk munkát – a térképen a szaggatott kör jelöli." />
 
       <section className="wrap grid gap-8 pb-10 md:pb-14 lg:grid-cols-[1fr_1fr] lg:items-start lg:gap-12">
         <AreaMap className="w-full lg:sticky lg:top-24" />

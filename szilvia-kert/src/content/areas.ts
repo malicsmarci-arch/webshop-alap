@@ -1,5 +1,5 @@
 /**
- * Szolgáltatási terület. A lista NEM végleges: Szilvia megerősítése után bővíthető vagy szűkíthető.
+ * Szolgáltatási terület: Keszthely kb. 30 km-es körzete (SERVICE_RADIUS_KM). Az alábbi települések a kiemeltek. A lista NEM végleges: Szilvia megerősítése után bővíthető vagy szűkíthető.
  * Új település: egy új elem ide (a térképre a `map` koordinátával kerül fel).
  *
  * Tudatos döntés: nincs településenként külön, egymást másoló „SEO-oldal”. Egy tartalmas oldal van
@@ -13,41 +13,44 @@ export interface Area {
   inTown: string;
   text: string;
   typical: string[];
-  /** pozíció a sematikus térképen (viewBox 600×420) */
-  map: { x: number; y: number; label: "left" | "right" | "top" | "bottom" };
+  /** földrajzi hely a méretarányos térképen + a felirat eltolása a ponttól [dx, dy, igazítás] */
+  map: { lat: number; lon: number; label: [number, number, "start" | "middle" | "end"] };
   base?: boolean;
 }
+
+/** Szilvia Keszthely kb. ekkora körzetében vállal munkát (km). */
+export const SERVICE_RADIUS_KM = 30;
 
 export const AREAS: Area[] = [
   {
     slug: "keszthely", name: "Keszthely", inTown: "Keszthelyen", base: true,
     text: "Keszthely a kiindulópontunk. Kertvárosi családi házak, belvárosi udvarok és társasházak közös kertjei egyaránt akadnak itt – az alkalmi fűnyírástól az egész éves kertfenntartásig.",
     typical: ["rendszeres-kertfenntartas", "funyiras", "sovenynyiras"],
-    map: { x: 190, y: 172, label: "left" },
+    map: { lat: 46.768, lon: 17.243, label: [-22, 7, "end"] },
   },
   {
     slug: "heviz", name: "Hévíz", inTown: "Hévízen",
     text: "Hévízen sok az apartmanház, a panzió és a kiadó nyaraló, ahol a kert a vendég első benyomásához tartozik. Itt jellemzően a kiszámítható, rendszeres gondozás és a szezon előtti rendbetétel a fontos.",
     typical: ["rendszeres-kertfenntartas", "tavaszi-oszi-kertrendezes", "metszes-disznovenyapolas"],
-    map: { x: 82, y: 106, label: "top" },
+    map: { lat: 46.79, lon: 17.189, label: [-11, -8, "end"] },
   },
   {
     slug: "gyenesdias", name: "Gyenesdiás", inTown: "Gyenesdiáson",
     text: "Gyenesdiáson a családi házak és a nyaralók kertjei gyakran lejtős, a Keszthelyi-hegység felé emelkedő telken fekszenek. A sövények, a rézsűk és a nehezebben nyírható gyepfelületek itt külön figyelmet kérnek.",
     typical: ["sovenynyiras", "funyiras", "rendszeres-kertfenntartas"],
-    map: { x: 300, y: 172, label: "top" },
+    map: { lat: 46.771, lon: 17.287, label: [-3, -56, "start"] },
   },
   {
     slug: "vonyarcvashegy", name: "Vonyarcvashegy", inTown: "Vonyarcvashegyen",
     text: "Vonyarcvashegyen sok a hétvégi ház és a nyaraló, amelynek gazdája csak időnként tud lejönni. Két látogatás között a kert gyorsan elvadul – itt jellemzően a szezonális rendbetétel és a távollétben is működő rendszeres gondozás segít a legtöbbet.",
     typical: ["rendszeres-kertfenntartas", "tavaszi-oszi-kertrendezes", "fukaszalas-terulettisztitas"],
-    map: { x: 392, y: 208, label: "top" },
+    map: { lat: 46.76, lon: 17.312, label: [-3, -37, "start"] },
   },
   {
     slug: "balatongyorok", name: "Balatongyörök", inTown: "Balatongyörökön",
     text: "Balatongyörökön a panorámás, lejtős telkeken a kilátást gyakran épp a túlnőtt sövény vagy bokor takarja el. A visszavágás, a metszés és a kert szezon eleji rendbetétele itt különösen sokat számít.",
     typical: ["sovenynyiras", "metszes-disznovenyapolas", "kertepites"],
-    map: { x: 498, y: 214, label: "bottom" },
+    map: { lat: 46.76, lon: 17.352, label: [-3, -18, "start"] },
   },
 ];
 

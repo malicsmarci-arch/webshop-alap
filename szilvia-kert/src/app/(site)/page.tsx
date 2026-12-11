@@ -141,8 +141,8 @@ export default function HomePage() {
       <section className="bg-yew text-white" aria-labelledby="terulet">
         <div className="wrap section grid gap-8 lg:grid-cols-2 lg:items-center lg:gap-12">
           <div>
-            <h2 id="terulet" className="display-2">Keszthelytől Balatongyörökig</h2>
-            <p className="lead mt-3 max-w-[42ch] text-white/85">A Balaton nyugati partján és a környező településeken dolgozunk: családi kertek, nyaralók, társasházak és cégek zöldterületein.</p>
+            <h2 id="terulet" className="display-2">Keszthely 30 km-es körzetében</h2>
+            <p className="lead mt-3 max-w-[42ch] text-white/85">Keszthelyről indulunk, és nagyjából 30 kilométeres körben vállalunk munkát: családi kertek, nyaralók, társasházak és cégek zöldterületein.</p>
             <ul className="mt-5 flex flex-wrap gap-2">
               {AREAS.map((a) => (
                 <li key={a.slug}>

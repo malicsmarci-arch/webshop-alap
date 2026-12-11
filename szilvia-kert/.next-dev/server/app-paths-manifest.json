@@ -1,0 +1,4 @@
+{
+  "/api/health/route": "app/api/health/route.js",
+  "/(site)/szolgaltatasi-terulet/page": "app/(site)/szolgaltatasi-terulet/page.js"
+}
