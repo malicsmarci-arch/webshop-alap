@@ -1,36 +1,26 @@
-import Link from "next/link";
 import { Phone } from "lucide-react";
 import { formatPhone, SITE } from "@/config/site";
-import type { QuoteServiceId } from "@/lib/quote";
 import { cn } from "@/lib/cn";
 
-export const quoteHref = (service?: QuoteServiceId) => (service ? `/ajanlatkeres?munka=${service}` : "/ajanlatkeres");
-
-/** A fő cselekvés gombja. Az oldalon mindenhol ugyanazt jelenti és ugyanúgy néz ki. */
-export function QuoteButton({ service, children = "Ajánlatot kérek", className }: { service?: QuoteServiceId; children?: React.ReactNode; className?: string }) {
+/**
+ * A fő cselekvés: telefonhívás. Az oldalon nincs űrlap és nincs e-mail – minden gomb hívást indít.
+ * A szám mindig látszik a gombon, így asztali gépről leolvasva is tárcsázható.
+ */
+export function PhoneButton({ className, variant = "primary", label }: { className?: string; variant?: "primary" | "dark" | "outline"; label?: string }) {
   return (
-    <Link href={quoteHref(service)} data-quote-cta className={cn("btn btn-primary", className)}>
-      {children}
-    </Link>
-  );
-}
-
-/** Telefonos gomb – csak akkor jelenik meg, ha van megadott telefonszám. */
-export function PhoneButton({ className, label }: { className?: string; label?: string }) {
-  if (!SITE.phone) return null;
-  return (
-    <a href={`tel:${SITE.phone}`} className={cn("btn btn-outline", className)}>
-      <Phone aria-hidden size={19} strokeWidth={2.2} />
+    <a href={`tel:${SITE.phone}`} className={cn("btn", variant === "primary" ? "btn-primary" : variant === "dark" ? "btn-dark" : "btn-outline", className)}>
+      <Phone aria-hidden size={19} strokeWidth={2.3} />
       <span>{label ?? formatPhone(SITE.phone)}</span>
     </a>
   );
 }
 
-export function CtaPair({ service, place, className }: { service?: QuoteServiceId; place: string; className?: string }) {
+/** Hívásgomb rövid kísérőszöveggel. A `place` a mérésben azonosítja, honnan indult a hívás. */
+export function CallCta({ place, className, variant, note = "Minden munkát megnézünk a helyszínen, és utána adunk ajánlatot." }: { place: string; className?: string; variant?: "primary" | "dark" | "outline"; note?: string | null }) {
   return (
-    <div data-track-place={place} className={cn("flex flex-col gap-3 xs:flex-row xs:flex-wrap", className)}>
-      <QuoteButton service={service} />
-      <PhoneButton />
+    <div data-track-place={place} className={className}>
+      <PhoneButton variant={variant} label={`Hívjon: ${formatPhone(SITE.phone)}`} />
+      {note && <p className="mt-3 text-[0.9375rem] opacity-80">{note}</p>}
     </div>
   );
 }

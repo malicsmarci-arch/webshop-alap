@@ -1,6 +1,6 @@
 import { Analytics } from "@/components/analytics";
 import { JsonLd } from "@/components/json-ld";
-import { MobileCtaBar } from "@/components/mobile-cta-bar";
+import { MobileCallBar } from "@/components/mobile-call-bar";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { hasGallery } from "@/content/gallery";
@@ -15,7 +15,7 @@ export default function SiteLayout({ children }: { children: React.ReactNode }) 
       <SiteHeader showGallery={hasGallery()} />
       <main id="tartalom">{children}</main>
       <SiteFooter />
-      <MobileCtaBar />
+      <MobileCallBar />
       <Analytics />
       <JsonLd data={localBusinessSchema()} />
       <JsonLd data={websiteSchema()} />

@@ -31,11 +31,16 @@ export default function config(phase: string): NextConfig {
     outputFileTracingRoot: import.meta.dirname,
     poweredByHeader: false,
     reactStrictMode: true,
-    serverExternalPackages: ["sharp", "@prisma/client"],
+    serverExternalPackages: ["sharp"],
     // A buildkori értékek beégetve a szerverkódba is: a futásidejű robots.txt és a figyelmeztetések ehhez igazodnak.
     env: { BUILD_TIME: new Date().toISOString(), BUILD_SITE_URL: siteUrl, BUILD_PUBLIC_INDEXING: process.env.PUBLIC_INDEXING === "true" ? "true" : "false" },
     async redirects() {
-      return [{ source: "/kapcsolat", destination: "/ajanlatkeres", permanent: true }];
+      // korábbi címek (az előnézetben már megosztott hivatkozások miatt)
+      return [
+        { source: "/ajanlatkeres", destination: "/kapcsolat", permanent: true },
+        { source: "/rolam", destination: "/rolunk", permanent: true },
+        { source: "/szolgaltatasok/kertepites", destination: "/kertepites", permanent: true },
+      ];
     },
   };
 }

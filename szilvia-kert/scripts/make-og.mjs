@@ -9,23 +9,25 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 
 const font = (p) => pathToFileURL(path.resolve("node_modules", p)).href;
+const photo = pathToFileURL(path.resolve("src/assets/hero-balaton.jpg")).href;
 const html = `<!doctype html><html lang="hu"><head><meta charset="utf-8"><style>
-@font-face{font-family:F;src:url(${font("@fontsource-variable/fraunces/files/fraunces-latin-opsz-normal.woff2")});font-weight:100 900;unicode-range:U+0000-00FF}
-@font-face{font-family:F;src:url(${font("@fontsource-variable/fraunces/files/fraunces-latin-ext-opsz-normal.woff2")});font-weight:100 900;unicode-range:U+0100-02FF}
-@font-face{font-family:S;src:url(${font("@fontsource-variable/instrument-sans/files/instrument-sans-latin-wght-normal.woff2")});font-weight:400 700;unicode-range:U+0000-00FF}
-@font-face{font-family:S;src:url(${font("@fontsource-variable/instrument-sans/files/instrument-sans-latin-ext-wght-normal.woff2")});font-weight:400 700;unicode-range:U+0100-02FF}
-*{margin:0;box-sizing:border-box}body{width:1200px;height:630px;background:#1e3b2c;color:#fff;font-family:S;padding:72px 80px;display:flex;flex-direction:column;justify-content:space-between;position:relative;overflow:hidden}
-.brand{display:flex;align-items:center;gap:16px;font-family:F;font-size:38px}
-h1{font-family:F;font-weight:400;font-size:92px;line-height:.98;letter-spacing:-.028em;max-width:900px}
-p{font-size:32px;color:rgba(255,255,255,.85)}
-.leaf{position:absolute;right:-40px;top:-30px;width:420px;opacity:.16}
-.dot{display:inline-block;width:18px;height:18px;border-radius:99px;background:#f4c93e;margin-right:14px}
-</style></head><body>
-<svg class="leaf" viewBox="0 0 32 32"><path d="M16 29C7.500 23.500 5 14.500 16 3c11 11.500 8.500 20.500 0 26Z" fill="#fff"/></svg>
-<div class="brand"><svg width="44" height="44" viewBox="0 0 32 32"><path d="M16 29C7.500 23.500 5 14.500 16 3c11 11.500 8.500 20.500 0 26Z" fill="#f4c93e"/><path d="M16 27V11" stroke="#1e3b2c" stroke-width="1.6" stroke-linecap="round"/></svg>Szilvia kertje</div>
-<h1>Rendben tartom a kertjét.</h1>
-<p><span class="dot"></span>Kertgondozás Keszthelyen és a Balaton nyugati partján</p>
-</body></html>`;
+@font-face{font-family:O;src:url(${font("@fontsource-variable/outfit/files/outfit-latin-wght-normal.woff2")});font-weight:100 900;unicode-range:U+0000-00FF}
+@font-face{font-family:O;src:url(${font("@fontsource-variable/outfit/files/outfit-latin-ext-wght-normal.woff2")});font-weight:100 900;unicode-range:U+0100-02FF}
+@font-face{font-family:C;src:url(${font("@fontsource-variable/caveat/files/caveat-latin-wght-normal.woff2")});font-weight:400 700;unicode-range:U+0000-00FF}
+@font-face{font-family:C;src:url(${font("@fontsource-variable/caveat/files/caveat-latin-ext-wght-normal.woff2")});font-weight:400 700;unicode-range:U+0100-02FF}
+*{margin:0;box-sizing:border-box}
+body{width:1200px;height:630px;color:#fff;font-family:O;position:relative;overflow:hidden;background:#152b20 url(${photo}) center/cover}
+.shade{position:absolute;inset:0;background:linear-gradient(90deg,rgba(21,43,32,.93) 0%,rgba(21,43,32,.72) 52%,rgba(21,43,32,.15) 100%)}
+.in{position:absolute;inset:0;padding:70px 80px;display:flex;flex-direction:column;justify-content:space-between}
+.brand{display:flex;align-items:center;gap:14px;font-weight:700;font-size:44px;letter-spacing:-.02em}
+h1{font-weight:700;font-size:84px;line-height:1.02;letter-spacing:-.03em;max-width:780px}
+.s{font-family:C;font-weight:600;font-size:60px;color:#f4c93e;margin-top:6px}
+p{font-size:32px;font-weight:500}
+</style></head><body><div class="shade"></div><div class="in">
+<div class="brand"><svg width="50" height="50" viewBox="0 0 32 32" fill="#f4c93e"><path d="M16 3c3.600 4.400 3.600 10.400 0 15.500C12.400 13.400 12.400 7.400 16 3Z"/><path d="M3.500 13.500c5.200.300 9.200 3.300 11 9.500-5.400.400-9.800-3-11-9.500Z"/><path d="M28.500 13.500c-5.200.300-9.200 3.300-11 9.500 5.400.400 9.800-3 11-9.500Z"/></svg>Silvania kert</div>
+<div><h1>Gondozott, élhető kert</h1><div class="s">Szakértelemmel, szívvel.</div></div>
+<p>Kertfenntartás és kertépítés · Keszthely és a Balaton környéke</p>
+</div></body></html>`;
 
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1200, height: 630 } });

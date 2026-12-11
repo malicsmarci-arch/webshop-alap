@@ -1,13 +1,8 @@
 import { NextResponse } from "next/server";
-import { db } from "@/server/db";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
-  try {
-    await db.$queryRaw`SELECT 1`;
-    return NextResponse.json({ ok: true });
-  } catch {
-    return NextResponse.json({ ok: false, error: "database" }, { status: 503 });
-  }
+/** Állapotellenőrzés a tárhelynek. Az oldalnak nincs adatbázisa: ha a szerver válaszol, működik. */
+export function GET() {
+  return NextResponse.json({ ok: true });
 }

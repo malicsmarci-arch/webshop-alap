@@ -3,7 +3,7 @@
  * Új település: egy új elem ide (a térképre a `map` koordinátával kerül fel).
  *
  * Tudatos döntés: nincs településenként külön, egymást másoló „SEO-oldal”. Egy tartalmas oldal van
- * (/szolgaltatasi-terulet), településenként saját szakasszal. Külön oldal akkor indokolt, ha lesz
+ * (/szolgaltatasi-terulet), településenként saját szakasszal. A szövegek többes szám első személyűek. Külön oldal akkor indokolt, ha lesz
  * hozzá valódi helyi tartalom (referenciafotók, helyi munkák) – lásd docs/DONTESEK.md.
  */
 export interface Area {
@@ -21,32 +21,32 @@ export interface Area {
 export const AREAS: Area[] = [
   {
     slug: "keszthely", name: "Keszthely", inTown: "Keszthelyen", base: true,
-    text: "Keszthely a kiindulópontom. Kertvárosi családi házak, belvárosi udvarok és társasházak közös kertjei egyaránt akadnak itt – a rendszeres fűnyírástól a teljes, egész éves kertfenntartásig.",
-    typical: ["rendszeres-kertfenntartas", "funyiras-gyepapolas", "sovenyvagas-metszes"],
+    text: "Keszthely a kiindulópontunk. Kertvárosi családi házak, belvárosi udvarok és társasházak közös kertjei egyaránt akadnak itt – az alkalmi fűnyírástól az egész éves kertfenntartásig.",
+    typical: ["rendszeres-kertfenntartas", "funyiras", "sovenynyiras"],
     map: { x: 190, y: 172, label: "left" },
   },
   {
     slug: "heviz", name: "Hévíz", inTown: "Hévízen",
     text: "Hévízen sok az apartmanház, a panzió és a kiadó nyaraló, ahol a kert a vendég első benyomásához tartozik. Itt jellemzően a kiszámítható, rendszeres gondozás és a szezon előtti rendbetétel a fontos.",
-    typical: ["rendszeres-kertfenntartas", "kerti-takaritas-rendbetetel", "gyommentesites-agyasgondozas"],
+    typical: ["rendszeres-kertfenntartas", "tavaszi-oszi-kertrendezes", "metszes-disznovenyapolas"],
     map: { x: 82, y: 106, label: "top" },
   },
   {
     slug: "gyenesdias", name: "Gyenesdiás", inTown: "Gyenesdiáson",
     text: "Gyenesdiáson a családi házak és a nyaralók kertjei gyakran lejtős, a Keszthelyi-hegység felé emelkedő telken fekszenek. A sövények, a rézsűk és a nehezebben nyírható gyepfelületek itt külön figyelmet kérnek.",
-    typical: ["sovenyvagas-metszes", "funyiras-gyepapolas", "rendszeres-kertfenntartas"],
+    typical: ["sovenynyiras", "funyiras", "rendszeres-kertfenntartas"],
     map: { x: 300, y: 172, label: "top" },
   },
   {
     slug: "vonyarcvashegy", name: "Vonyarcvashegy", inTown: "Vonyarcvashegyen",
     text: "Vonyarcvashegyen sok a hétvégi ház és a nyaraló, amelynek gazdája csak időnként tud lejönni. Két látogatás között a kert gyorsan elvadul – itt jellemzően a szezonális rendbetétel és a távollétben is működő rendszeres gondozás segít a legtöbbet.",
-    typical: ["rendszeres-kertfenntartas", "kerti-takaritas-rendbetetel", "funyiras-gyepapolas"],
+    typical: ["rendszeres-kertfenntartas", "tavaszi-oszi-kertrendezes", "fukaszalas-terulettisztitas"],
     map: { x: 392, y: 208, label: "top" },
   },
   {
     slug: "balatongyorok", name: "Balatongyörök", inTown: "Balatongyörökön",
     text: "Balatongyörökön a panorámás, lejtős telkeken a kilátást gyakran épp a túlnőtt sövény vagy bokor takarja el. A visszavágás, a metszés és a kert szezon eleji rendbetétele itt különösen sokat számít.",
-    typical: ["sovenyvagas-metszes", "kerti-takaritas-rendbetetel", "ultetes-kertepites"],
+    typical: ["sovenynyiras", "metszes-disznovenyapolas", "kertepites"],
     map: { x: 498, y: 214, label: "bottom" },
   },
 ];

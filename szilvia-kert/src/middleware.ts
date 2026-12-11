@@ -3,11 +3,6 @@ import { previewAuthOk, securityHeaders } from "@/server/security-headers";
 
 /**
  * Minden kérésen: opcionális előnézet-védelem, majd futásidejű biztonsági fejlécek.
- *
- * KIVÉTEL: a fotófeltöltés (/api/ajanlat/foto). A Next.js a middleware-en áthaladó kérések törzsét pufferelve
- * továbbítja, és ez a több megabájtos feltöltéseknél szórványosan CSONKA törzset eredményezett (éles builden mérve:
- * 260 feltöltésből 14–21 hibás; a middleware nélkül 260-ból 0). Ezért ez az útvonal kimarad innen, és a végpont
- * maga végzi el ugyanazt: előnézet-védelem és fejlécek (src/server/api-guard.ts). Regressziós teszt: tests/e2e/security.spec.ts.
  */
 export function middleware(req: NextRequest) {
   // Statikus JS-darabok kódolt zárójellel (`%28site%29`): egyes böngésző–proxy–CDN láncok így normalizálják az
@@ -49,4 +44,4 @@ export function normalizeStaticPath(rawPath: string): string {
 }
 
 // A második minta kizárólag a statikus darabok fenti átírásához kell; azokra nem fut előnézet-védelem és fejlécezés.
-export const config = { runtime: "nodejs", matcher: ["/((?!_next/static|_next/image|api/ajanlat/foto).*)", "/_next/static/:path*"] };
+export const config = { runtime: "nodejs", matcher: ["/((?!_next/static|_next/image).*)", "/_next/static/:path*"] };

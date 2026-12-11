@@ -5,8 +5,8 @@ import { isIndexable, siteUrl } from "@/server/env";
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl()),
-  title: { default: `Kertgondozás Keszthely és környéke – ${SITE.name}`, template: `%s | ${SITE.name}` },
-  description: "Kertgondozás, fűnyírás, sövényvágás és rendszeres kertfenntartás Keszthelyen, Hévízen, Gyenesdiáson és a Balaton nyugati partján. Kérjen ajánlatot fotóval.",
+  title: { default: `Kertfenntartás és kertépítés Keszthely – ${SITE.name}`, template: `%s | ${SITE.name}` },
+  description: "Kertfenntartás, fűnyírás, sövénynyírás és kertépítés Keszthelyen, Hévízen, Gyenesdiáson és a Balaton nyugati partján. Közel 20 év dísznövénykertész tapasztalat.",
   applicationName: SITE.name,
   robots: isIndexable() ? { index: true, follow: true } : { index: false, follow: false },
   openGraph: { type: "website", locale: "hu_HU", siteName: SITE.name, images: [{ url: "/og.png", width: 1200, height: 630, alt: `${SITE.name} – ${SITE.tagline}` }] },

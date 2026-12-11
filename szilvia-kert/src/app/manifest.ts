@@ -4,7 +4,7 @@ import { SITE } from "@/config/site";
 export default function manifest(): MetadataRoute.Manifest {
   return {
     name: SITE.name,
-    short_name: SITE.shortName,
+    short_name: SITE.name,
     description: SITE.tagline,
     lang: "hu",
     start_url: "/",

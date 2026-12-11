@@ -1,16 +1,13 @@
-import type { QuoteServiceId } from "@/lib/quote";
-import { CtaPair } from "./cta";
-import { Sprig } from "./sprig";
+import { CallCta } from "./cta";
 
-/** Az oldalak záró szakasza: egy mondat, egy cselekvés. */
-export function ClosingCta({ title = "Mondja el, mit kér a kertje.", text = "Írja le pár szóban, csatoljon néhány fotót, és személyre szóló ajánlatot kap. Kötelezettség nélkül.", service }: { title?: string; text?: string; service?: QuoteServiceId }) {
+/** Az oldalak záró szakasza: egy mondat, egy cselekvés – a hívás. */
+export function ClosingCta({ title = "Beszéljük meg a kertjét.", text = "Hívjon, egyeztetünk egy időpontot, megnézzük a kertet a helyszínen, és személyre szóló ajánlatot adunk." }: { title?: string; text?: string }) {
   return (
-    <section className="relative overflow-hidden bg-yew text-white">
-      <Sprig seed={2} className="pointer-events-none absolute -right-10 -top-10 hidden h-[34rem] text-white/15 md:block" />
-      <div className="wrap relative py-20 md:py-28">
-        <h2 className="display-2 max-w-[16ch]">{title}</h2>
-        <p className="lead mt-5 max-w-[44ch] text-white/85">{text}</p>
-        <CtaPair service={service} place="zaro-cta" className="mt-9" />
+    <section className="bg-yew text-white">
+      <div className="wrap section">
+        <h2 className="display-2 max-w-[22ch]">{title}</h2>
+        <p className="lead mt-3 max-w-[52ch] text-white/85">{text}</p>
+        <CallCta place="zaro-cta" className="mt-6" note={null} />
       </div>
     </section>
   );

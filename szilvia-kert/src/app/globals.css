@@ -1,5 +1,6 @@
 @import "tailwindcss";
-@import "@fontsource-variable/fraunces/opsz.css";
+@import "@fontsource-variable/outfit/wght.css";
+@import "@fontsource-variable/caveat/wght.css";
 @import "@fontsource-variable/instrument-sans/wght.css";
 
 /*
@@ -26,7 +27,8 @@
   --color-ink-soft: #4a5b50;
   --color-danger: #a8321f;
 
-  --font-display: "Fraunces Variable", "Iowan Old Style", Georgia, serif;
+  --font-display: "Outfit Variable", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-script: "Caveat Variable", "Segoe Script", cursive;
   --font-sans: "Instrument Sans Variable", system-ui, -apple-system, "Segoe UI", sans-serif;
 
   --breakpoint-xs: 26rem;
@@ -36,7 +38,7 @@
   html {
     scroll-behavior: smooth;
     -webkit-text-size-adjust: 100%;
-    scroll-padding-top: 5rem;
+    scroll-padding-top: 5.5rem;
   }
   body {
     background: var(--color-paper);
@@ -49,9 +51,9 @@
   }
   h1, h2, h3 {
     font-family: var(--font-display);
-    font-weight: 440;
-    letter-spacing: -0.015em;
-    line-height: 1.08;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    line-height: 1.12;
     text-wrap: balance;
   }
   p { text-wrap: pretty; }
@@ -71,9 +73,13 @@
   .wrap { width: 100%; max-width: 76rem; margin-inline: auto; padding-inline: 1.25rem; }
   @media (min-width: 48rem) { .wrap { padding-inline: 2.5rem; } }
 
-  .display-1 { font-size: clamp(2.5rem, 9.5vw, 5.5rem); line-height: 0.98; letter-spacing: -0.028em; font-weight: 400; }
-  .display-2 { font-size: clamp(2rem, 6vw, 3.5rem); line-height: 1.04; letter-spacing: -0.022em; }
-  .display-3 { font-size: clamp(1.5rem, 4vw, 2.125rem); line-height: 1.12; }
+  .display-1 { font-size: clamp(2.25rem, 7.5vw, 4.25rem); line-height: 1.04; letter-spacing: -0.03em; font-weight: 700; }
+  .display-2 { font-size: clamp(1.75rem, 4.6vw, 2.625rem); line-height: 1.1; letter-spacing: -0.025em; }
+  .display-3 { font-size: clamp(1.375rem, 3vw, 1.75rem); line-height: 1.15; }
+  .script { font-family: var(--font-script); font-weight: 600; letter-spacing: 0; }
+  /* Egységes, tömör szakaszköz: az oldalak ne legyenek „széthúzva”. */
+  .section { padding-block: 3rem; }
+  @media (min-width: 48rem) { .section { padding-block: 4.25rem; } }
   .lead { font-size: clamp(1.125rem, 2.4vw, 1.3125rem); line-height: 1.5; }
 
   .btn {
@@ -138,7 +144,8 @@
   .choice input:checked + span .choice-mark { background: var(--color-primrose); border-color: var(--color-primrose); color: var(--color-ink); }
 }
 
-/* a mobil alsó sáv ne takarja ki a lábléc alját */
+
+/* a mobil hívósáv ne takarja ki a lábléc alját */
 @media (max-width: 63.99rem) {
-  body.has-cta-bar { padding-bottom: 5rem; }
+  body { padding-bottom: 4.5rem; }
 }

@@ -1,66 +1,60 @@
 /**
  * A vállalkozás adatai EGY helyen.
  *
- * A `null` érték azt jelenti: Szilviától még nem kaptuk meg. A felület ehhez igazodik
- * (pl. telefonszám nélkül nincs „Hívás” gomb) – kitalált adat sehol nem jelenik meg.
- * A hiányzó adatok listája: `pnpm content:check`.
+ * A `null` érték azt jelenti: még nem kaptuk meg. A felület ehhez igazodik – kitalált adat sehol nem jelenik meg.
+ * A kapcsolattartás KIZÁRÓLAG telefonon történik (Szilvia kérése): e-mail-cím és űrlap nincs az oldalon.
  */
 export interface SiteConfig {
-  /** MUNKANÉV – a végleges vállalkozásnevet Szilvia erősíti meg. */
   name: string;
-  shortName: string;
+  slogan: string;
   owner: string;
   tagline: string;
   baseTown: string;
-  region: string;
-  /** nemzetközi formátum szóköz nélkül, pl. "+36301234567" */
-  phone: string | null;
-  email: string | null;
+  /** nemzetközi formátum szóköz nélkül */
+  phone: string;
   /** pl. "Hétfő–péntek 8–17 óra" – a hívás gomb mellett jelenik meg */
   phoneHours: string | null;
   social: { facebook: string | null; instagram: string | null };
-  /** Bemutatkozás (Szilvia saját szavaival), bekezdésenként. */
+  /** Bemutatkozás bekezdésenként (többes szám első személyben). */
   bio: string[] | null;
-  /** Portré: a fájl a public/ alá kerül, pl. { src: "/kepek/szilvia.jpg", width: 1200, height: 1500, alt: "…" } */
+  /** Valódi portré: { src: "/kepek/szilvia.jpg", width, height, alt } */
   portrait: { src: string; width: number; height: number; alt: string } | null;
-  /** Impresszum és adatkezelési tájékoztató adatai. */
-  legal: {
-    operatorName: string | null;
-    address: string | null;
-    taxNumber: string | null;
-    registrationNumber: string | null;
-    hostingProvider: string | null;
-  };
+  /** Az impresszum adatai. Az e-mail-cím csak itt jelenik meg (jogszabály írja elő), máshol nem. */
+  legal: { operatorName: string | null; address: string | null; taxNumber: string | null; registrationNumber: string | null; hostingProvider: string | null; email: string | null };
 }
 
-// A NEXT_PUBLIC_SITE_* változók csak az automata tesztekhez és előnézethez valók;
-// a végleges adatokat ide, a fájlba kell beírni.
-const env = (k: string | undefined) => (k && k.trim() ? k.trim() : null);
-
 export const SITE: SiteConfig = {
-  name: "Szilvia Kertgondozás",
-  shortName: "Szilvia kertje",
+  name: "Silvania kert",
+  slogan: "Szakértelemmel, szívvel.",
   owner: "Szilvia",
-  tagline: "Kertgondozás Keszthelyen és a Balaton nyugati partján",
+  tagline: "Kertfenntartás és kertépítés Keszthelyen és a Balaton környékén",
   baseTown: "Keszthely",
-  region: "Balaton nyugati térsége",
-  phone: env(process.env.NEXT_PUBLIC_SITE_PHONE),
-  email: env(process.env.NEXT_PUBLIC_SITE_EMAIL),
+  phone: "+36303352249",
   phoneHours: null,
   social: { facebook: null, instagram: null },
   bio: null,
   portrait: null,
-  legal: { operatorName: null, address: null, taxNumber: null, registrationNumber: null, hostingProvider: null },
+  legal: { operatorName: null, address: null, taxNumber: null, registrationNumber: null, hostingProvider: null, email: null },
 };
 
-/** "+36301234567" → "+36 30 123 4567" */
+/** Amit Szilvia megerősített (2026. december) – a „Miért minket?” rész ezekből áll. */
+export const STRENGTHS = [
+  { title: "Szakirányú végzettség", text: "Dísznövénykertész szakképzettség." },
+  { title: "Közel 20 év tapasztalat", text: "Két évtized a szakmában." },
+  { title: "Helyi, megbízható", text: "Keszthelyről, a környék kertjeit ismerve." },
+  { title: "Rugalmas időpont", text: "Az Önnek megfelelő időpontban." },
+] as const;
+
+/** "+36303352249" → "+36 30 335 2249" */
 export function formatPhone(phone: string): string {
-  const m = /^\+36(\d{1,2})(\d{3})(\d{3,4})$/.exec(phone);
+  const m = /^\+36(\d{2})(\d{3})(\d{4})$/.exec(phone);
   return m ? `+36 ${m[1]} ${m[2]} ${m[3]}` : phone;
 }
 
 export const NAV = [
   { href: "/szolgaltatasok", label: "Szolgáltatások" },
-  { href: "/szolgaltatasi-terulet", label: "Hol dolgozom" },
-  { href: "/rolam", label: "Rólam" },
+  { href: "/kertepites", label: "Kertépítés" },
+  { href: "/szolgaltatasi-terulet", label: "Hol dolgozunk" },
+  { href: "/rolunk", label: "Rólunk" },
+  { href: "/kapcsolat", label: "Kapcsolat" },
 ] as const;

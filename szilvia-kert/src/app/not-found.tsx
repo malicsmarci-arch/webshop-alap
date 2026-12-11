@@ -10,7 +10,7 @@ export default function NotFound() {
       <p className="lead mt-5 max-w-[48ch] text-ink-soft">A keresett oldal nem található – lehet, hogy elírás volt a címben, vagy az oldal már máshol van.</p>
       <div className="mt-8 flex flex-wrap gap-3">
         <Link href="/" className="btn btn-dark">Vissza a főoldalra</Link>
-        <Link href="/ajanlatkeres" className="btn btn-primary">Ajánlatot kérek</Link>
+        <Link href="/kapcsolat" className="btn btn-primary">Kapcsolat</Link>
       </div>
     </main>
   );

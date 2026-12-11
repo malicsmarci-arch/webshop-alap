@@ -13,8 +13,8 @@ export default function sitemap(): MetadataRoute.Sitemap {
     page("/szolgaltatasok", 0.9),
     ...SERVICES.map((s) => page(serviceHref(s.slug), 0.8)),
     page("/szolgaltatasi-terulet", 0.8),
-    page("/ajanlatkeres", 0.8),
-    page("/rolam", 0.6),
+    page("/kapcsolat", 0.8),
+    page("/rolunk", 0.6),
     ...(hasGallery() ? [page("/referenciak", 0.7)] : []),
   ];
 }

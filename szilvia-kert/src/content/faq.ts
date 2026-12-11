@@ -1,13 +1,11 @@
 /**
- * Általános gyakori kérdések (főoldal, ajánlatkérő oldal).
- * Csak olyan válasz szerepel, amely a megadott szolgáltatási körből következik.
- * Árat, határidőt, garanciát érintő kérdés akkor kerülhet ide, ha Szilvia megadta a választ.
+ * Gyakori kérdések (kapcsolat oldal). Többes szám első személyben; csak olyan válasz szerepel,
+ * amelyet Szilvia megerősített vagy a vállalt szolgáltatásokból következik.
  */
 export const FAQ: { q: string; a: string }[] = [
-  { q: "Mennyibe kerül a kertgondozás?", a: "Az ár a kert méretétől, állapotától és a munka jellegétől függ, ezért nem tudok előre egységárat mondani. Írja le röviden, mire van szüksége, és töltsön fel néhány fotót – ezek alapján személyre szóló ajánlatot kap." },
-  { q: "Csak egyszeri munkára is hívhatom?", a: "Igen. Egyetlen fűnyírás, sövényvágás vagy egy elhanyagolt kert rendbetétele ugyanúgy belefér, mint az egész éves, rendszeres kertfenntartás." },
-  { q: "Mely településeken dolgozik?", a: "Keszthelyen, Hévízen, Gyenesdiáson, Vonyarcvashegyen, Balatongyörökön és a Balaton nyugati térségének környező településein. Ha a kertje máshol van, írja meg a települést, és jelzem, vállalom-e." },
-  { q: "Elviszi a zöldhulladékot?", a: "Igen. A munka során keletkező nyesedéket, lombot és gazt összegyűjtöm, és kérésre elszállítom." },
-  { q: "Miért érdemes fotót küldeni a kertről?", a: "Egy-két fénykép többet mond a kert méretéről és állapotáról, mint egy hosszú leírás. Így pontosabb ajánlatot tudok adni, és Önnek sem kell mindent részletesen leírnia." },
-  { q: "Fát is kivág?", a: "Kisebb fák metszését vállalom. Nagy fák kivágása és a magasban végzett, speciális felszerelést igénylő munka nem tartozik a szolgáltatásaim közé." },
+  { q: "Mennyibe kerül a kertgondozás?", a: "Az ár a kert méretétől, állapotától és a munka jellegétől függ. Minden munkát megnézünk a helyszínen, és ezután adunk személyre szóló ajánlatot." },
+  { q: "Csak egyszeri munkára is hívhatom Önöket?", a: "Igen. Egyetlen fűnyírás, sövénynyírás vagy egy benőtt terület megtisztítása ugyanúgy belefér, mint az egész éves, rendszeres kertfenntartás." },
+  { q: "Mely településeken dolgoznak?", a: "Keszthelyen, Hévízen, Gyenesdiáson, Vonyarcvashegyen, Balatongyörökön és a Balaton nyugati térségének környező településein. Ha a kertje máshol van, hívjon, és megmondjuk, vállaljuk-e." },
+  { q: "Elviszik a zöldhulladékot?", a: "Igen. A munka során keletkező nyesedéket, lombot és ágakat összegyűjtjük, és igény szerint elszállítjuk." },
+  { q: "Társasháznak, cégnek is dolgoznak?", a: "Igen. A nagyobb, egybefüggő gyepfelületeket fűnyíró traktorral nyírjuk, társasházak és cégek részére is." },
 ];

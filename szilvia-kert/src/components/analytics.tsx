@@ -43,7 +43,7 @@ function revokeGa() {
 }
 
 /**
- * Kattintásmérés egyetlen, delegált eseménykezelővel (telefon, e-mail, ajánlatkérő gombok),
+ * Kattintásmérés egyetlen, delegált eseménykezelővel (telefonszám, Facebook-hivatkozás),
  * valamint a GA4 betöltése – kizárólag beállított azonosító és hozzájárulás esetén.
  * Azonosító nélkül nincs külső szkript, nincs süti, ezért hozzájárulás-kérő sáv sem jelenik meg.
  */
@@ -57,8 +57,7 @@ export function Analytics() {
       const place = a.closest("[data-track-place]")?.getAttribute("data-track-place") ?? undefined;
       const href = a.getAttribute("href") ?? "";
       if (href.startsWith("tel:")) track("phone_click", place);
-      else if (href.startsWith("mailto:")) track("email_click", place);
-      else if (a.hasAttribute("data-quote-cta")) track("quote_cta_click", place);
+      else if (href.includes("facebook.com")) track("facebook_click", place);
     };
     document.addEventListener("click", onClick);
     return () => document.removeEventListener("click", onClick);
@@ -97,7 +96,7 @@ export function Analytics() {
     setAsk(false);
   };
   return (
-    <div role="region" aria-label="Hozzájárulás a látogatottság méréséhez" className="fixed inset-x-3 bottom-24 z-50 mx-auto max-w-xl rounded-2xl bg-white p-5 shadow-[0_12px_40px_rgba(21,35,26,0.25)] lg:bottom-6">
+    <div role="region" aria-label="Hozzájárulás a látogatottság méréséhez" className="fixed inset-x-3 bottom-4 z-50 mx-auto max-w-xl rounded-2xl bg-white p-5 shadow-[0_12px_40px_rgba(21,35,26,0.25)]">
       <p className="text-[0.9375rem]">
         A látogatottság méréséhez Google Analytics sütit használnék – csak ha beleegyezik. Részletek az{" "}
         <Link href="/adatkezeles" className="link">adatkezelési tájékoztatóban</Link>.

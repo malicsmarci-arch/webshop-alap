@@ -27,11 +27,11 @@ export function localBusinessSchema() {
     "@type": "LocalBusiness",
     "@id": BUSINESS_ID(),
     name: SITE.name,
-    description: "Kertgondozás, fűnyírás, sövényvágás, gyommentesítés, kerti takarítás és rendszeres kertfenntartás Keszthelyen és a Balaton nyugati térségében.",
+    slogan: SITE.slogan,
+    description: "Kertfenntartás, fűnyírás, sövénynyírás, gyepfelújítás, metszés és kertépítés Keszthelyen és a Balaton nyugati térségében.",
     url: abs("/"),
     image: abs("/og.png"),
-    ...(SITE.phone ? { telephone: SITE.phone } : {}),
-    ...(SITE.email ? { email: SITE.email } : {}),
+    telephone: SITE.phone,
     address: { "@type": "PostalAddress", addressLocality: SITE.baseTown, addressRegion: "Zala", addressCountry: "HU" },
     areaServed: AREAS.map((a) => ({ "@type": "City", name: a.name })),
     knowsLanguage: "hu",
@@ -58,7 +58,7 @@ export function serviceSchema(s: Service) {
     url: abs(serviceHref(s.slug)),
     provider: { "@id": BUSINESS_ID() },
     areaServed: AREAS.map((a) => ({ "@type": "City", name: a.name })),
-    hasOfferCatalog: { "@type": "OfferCatalog", name: s.name, itemListElement: s.included.map((i) => ({ "@type": "Offer", itemOffered: { "@type": "Service", name: i.title } })) },
+    hasOfferCatalog: { "@type": "OfferCatalog", name: s.name, itemListElement: s.included.map((i) => ({ "@type": "Offer", itemOffered: { "@type": "Service", name: i } })) },
   };
 }
 
