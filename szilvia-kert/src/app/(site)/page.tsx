@@ -126,7 +126,7 @@ export default function HomePage() {
           <div>
             <p className="font-semibold text-lawn">Kertészeti naptár</p>
             <h2 id="szezon" className="display-3 mt-1">A kert éve: mit mikor érdemes elvégezni</h2>
-            <p className="mt-2 max-w-xl text-ink-soft">Most {month.name.toLowerCase()} van – a kiemelt kártyán az időszerű munkákat látja.</p>
+            <p className="mt-2 max-w-xl text-ink-soft">Most {month.name.toLowerCase()} van: a sötét naptárlapon az időszerű munkákat látja, utána a következő hónapok jönnek sorban.</p>
           </div>
           <div data-track-place="szezon">
             <PhoneButton variant="dark" label={`Hívjon: ${formatPhone(SITE.phone)}`} />
